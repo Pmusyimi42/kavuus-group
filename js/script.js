@@ -1,4 +1,3 @@
-
 // KAVUUS GROUP - FRONTEND JAVASCRIPT
 
 // --------------------------------------------------
@@ -10,8 +9,8 @@ const membershipForm = document.querySelector('#membership-form');
 let selectedApplicationId = null;
 
 const members = JSON.parse(localStorage.getItem('members') || '[]');
-
 const applications = JSON.parse(localStorage.getItem('applications') || '[]');
+
 const memberEditForm = document.querySelector('#member-edit-form');
 const editPhone = document.querySelector('#edit-phone');
 const editEmail = document.querySelector('#edit-email');
@@ -19,6 +18,7 @@ const editSupporter = document.querySelector('#edit-supporter');
 const editStatus = document.querySelector('#edit-status');
 const memberSearch = document.querySelector('#member-search');
 const contributionsList = document.querySelector('#contributions-list');
+
 // --------------------------------------------------
 // 2. PANEL VISIBILITY
 // --------------------------------------------------
@@ -27,7 +27,6 @@ const applicationReview = document.querySelector('#application-review');
 const memberDetails = document.querySelector('#member-details');
 const editMemberForm = document.querySelector('#edit-member-form');
 
-// Hide all panels when the dashboard initially loads.
 if (applicationReview) {
     applicationReview.hidden = true;
     applicationReview.style.display = 'none';
@@ -138,7 +137,6 @@ if (applicationList) {
             applicationList.appendChild(row);
         });
 
-    // REVIEW APPLICATION
     applicationList.addEventListener('click', function(event) {
         if (!event.target.classList.contains('review-button')) return;
 
@@ -181,7 +179,6 @@ if (applicationList) {
         document.querySelector('#review-status').textContent =
             selectedApplication.status;
 
-        // SHOW REVIEW PANEL
         applicationReview.hidden = false;
         applicationReview.style.display = 'block';
     });
@@ -385,7 +382,9 @@ function renderMembers(memberList = members) {
         membersList.appendChild(row);
     });
 }
+
 renderMembers();
+
 if (memberSearch) {
     memberSearch.addEventListener('input', function() {
         const searchValue = memberSearch.value.toLowerCase();
@@ -401,7 +400,6 @@ if (memberSearch) {
         renderMembers(filteredMembers);
     });
 }
-
 
 // --------------------------------------------------
 // 10. VIEW AND EDIT MEMBER
@@ -447,44 +445,42 @@ if (membersList) {
             document.querySelector('#detail-status').textContent =
                 selectedMember.status;
 
-            // SHOW MEMBER DETAILS
             memberDetails.hidden = false;
             memberDetails.style.display = 'block';
         }
 
         // EDIT MEMBER DETAILS
         if (event.target.classList.contains('edit-member-button')) {
-            document.querySelector('#edit-phone').value =
-                selectedMember.phoneNumber;
+            editPhone.value = selectedMember.phoneNumber;
+            editEmail.value = selectedMember.email;
+            editSupporter.value = selectedMember.supportingMember;
+            editStatus.value = selectedMember.status;
 
-            document.querySelector('#edit-email').value =
-                selectedMember.email;
+            // Remove previous submit handler to avoid duplicate listeners.
+            memberEditForm.onsubmit = function(event) {
+                event.preventDefault();
 
-            document.querySelector('#edit-supporter').value =
-                selectedMember.supportingMember;
+                selectedMember.phoneNumber = editPhone.value;
+                selectedMember.email = editEmail.value;
+                selectedMember.supportingMember = editSupporter.value;
+                selectedMember.status = editStatus.value;
 
-            document.querySelector('#edit-status').value =
-                selectedMember.status;
+                localStorage.setItem('members', JSON.stringify(members));
 
-                memberEditForm.addEventListener('submit', function(event) {
-                    event.preventDefault();
+                renderMembers();
 
-                    selectedMember.phoneNumber = editPhone.value;
-                    selectedMember.email = editEmail.value;
-                    selectedMember.supportingMember = editSupporter.value;
-                    selectedMember.status = editStatus.value;
-                    localStorage.setItem('members', JSON.stringify(members));
-                    renderMembers()
-                    editMemberForm.hidden = true
-                });
+                editMemberForm.hidden = true;
+            };
 
-            // SHOW EDIT FORM
             editMemberForm.hidden = false;
             editMemberForm.style.display = 'block';
         }
     });
 }
 
+// --------------------------------------------------
+// 11. MEMBER PROFILE
+// --------------------------------------------------
 
 const profileDetails = document.querySelector('#profile-details');
 const editProfileButton = document.querySelector('#edit-profile-button');
@@ -492,14 +488,11 @@ const editProfileForm = document.querySelector('#edit-profile-form');
 const cancelProfileEdit = document.querySelector('#cancel-profile-edit');
 const profileMessage = document.querySelector('#profile-message');
 
-
 if (profileDetails && editProfileButton && editProfileForm) {
     const loggedInUser = JSON.parse(localStorage.getItem('loggedInUser'));
 
-    const members = JSON.parse(localStorage.getItem('members')) || [];
-
     const currentMember = members.find(function(member) {
-        return member.email === loggedInUser.email;
+        return loggedInUser && member.email === loggedInUser.email;
     });
 
     if (currentMember) {
@@ -511,110 +504,146 @@ if (profileDetails && editProfileButton && editProfileForm) {
             <p><strong>Phone Number:</strong> ${currentMember.phoneNumber}</p>
             <p><strong>Email:</strong> ${currentMember.email}</p>
         `;
+
         editProfileForm.addEventListener('submit', function(event) {
+            event.preventDefault();
+
+            currentMember.phoneNumber =
+                document.querySelector('#profile-phone').value.trim();
+
+            currentMember.email =
+                document.querySelector('#profile-email').value.trim();
+
+            localStorage.setItem('members', JSON.stringify(members));
+
+            // Update the logged-in email if it was changed.
+            const updatedUser = JSON.parse(
+                localStorage.getItem('loggedInUser')
+            );
+
+            updatedUser.email = currentMember.email;
+
+            localStorage.setItem(
+                'loggedInUser',
+                JSON.stringify(updatedUser)
+            );
+
+            profileDetails.innerHTML = `
+                <p><strong>Full Name:</strong> ${currentMember.fullName}</p>
+                <p><strong>Membership Number:</strong> ${currentMember.membershipNumber}</p>
+                <p><strong>Membership Status:</strong> ${currentMember.status}</p>
+                <p><strong>Joining Date:</strong> ${new Date(currentMember.dateJoined).toLocaleDateString()}</p>
+                <p><strong>Phone Number:</strong> ${currentMember.phoneNumber}</p>
+                <p><strong>Email:</strong> ${currentMember.email}</p>
+            `;
+
+            editProfileForm.hidden = true;
+
+            if (profileMessage) {
+                profileMessage.textContent = 'Profile updated successfully.';
+            }
+        });
+
+        if (cancelProfileEdit) {
+            cancelProfileEdit.addEventListener('click', function() {
+                editProfileForm.hidden = true;
+
+                if (profileMessage) {
+                    profileMessage.textContent = '';
+                }
+            });
+        }
+
+        editProfileButton.addEventListener('click', function() {
+            document.querySelector('#profile-phone').value =
+                currentMember.phoneNumber;
+
+            document.querySelector('#profile-email').value =
+                currentMember.email;
+
+            editProfileForm.hidden = false;
+        });
+    }
+}
+
+// --------------------------------------------------
+// 12. ACCOUNT ACTIVATION
+// --------------------------------------------------
+
+const activationForm = document.querySelector('#activation-form');
+
+if (activationForm) {
+    activationForm.addEventListener('submit', function(event) {
         event.preventDefault();
 
-        currentMember.phoneNumber =
-            document.querySelector('#profile-phone').value.trim();
+        const email = document.querySelector('#email').value.trim();
+        const password = document.querySelector('#password').value;
+        const confirmPassword =
+            document.querySelector('#confirm-password').value;
 
-        currentMember.email =
-            document.querySelector('#profile-email').value.trim();
+        const message = document.querySelector('#activation-message');
 
-        localStorage.setItem('members', JSON.stringify(members));
-
-        profileDetails.innerHTML = `
-            <p><strong>Full Name:</strong> ${currentMember.fullName}</p>
-            <p><strong>Membership Number:</strong> ${currentMember.membershipNumber}</p>
-            <p><strong>Membership Status:</strong> ${currentMember.status}</p>
-            <p><strong>Joining Date:</strong> ${new Date(currentMember.dateJoined).toLocaleDateString()}</p>
-            <p><strong>Phone Number:</strong> ${currentMember.phoneNumber}</p>
-            <p><strong>Email:</strong> ${currentMember.email}</p>
-        `;
-
-        editProfileForm.hidden = true;
-        profileMessage.textContent = 'Profile updated successfully.';
-    });
-    cancelProfileEdit.addEventListener('click', function() {
-        editProfileForm.hidden = true;
-        profileMessage.textContent = '';
-    });
-
-    }
-    editProfileButton.addEventListener('click', function() {
-        document.querySelector('#profile-phone').value =
-            currentMember.phoneNumber;
-
-        document.querySelector('#profile-email').value =
-            currentMember.email;
-
-        editProfileForm.hidden = false;
-    });
-}
-
-// activation form
-
-const activationForm = document.querySelector('#activation-form')
-
-if(activationForm){
-    activationForm.addEventListener('submit', function(event){
-    event.preventDefault()
-    console.log('Activation form submitted');
-    const email = document.querySelector('#email').value
-    const password = document.querySelector('#password').value
-    const confirmPassword = document.querySelector('#confirm-password').value
-    const para = document.querySelector('#activation-message')
-    function findMember(member){
-        return member.email === email
-    }
-    if(password !== confirmPassword){
-       
-        para.textContent = 'Passwords do not match.'
-    }else {
-        const members = JSON.parse(localStorage.getItem('members')) || []
-        const registeredMember = members.find(findMember)
-        console.log('Registered member:', registeredMember)
-        if(!registeredMember){
-            para.textContent =  'No registered member found with this email.'
-            return
+        if (password !== confirmPassword) {
+            message.textContent = 'Passwords do not match.';
+            return;
         }
-        if( registeredMember.status === 'Pending' ||
-            registeredMember.status === 'Rejected'){
-                para.textContent = 'Your membership is not approved. You cannot activate your account'
-                return
-            }
 
-            if(registeredMember.accountActivated === true){
-                para.textContent = 'Account already active.'
-            }
-             const memberIndex = members.findIndex(function(member){
-                return member.membershipNumber === registeredMember.membershipNumber
-             })
+        const savedMembers = JSON.parse(
+            localStorage.getItem('members')
+        ) || [];
 
-            if(memberIndex !== -1){
-                members[memberIndex].password = password
-                members[memberIndex].accountActivated = true
+        const registeredMember = savedMembers.find(function(member) {
+            return member.email === email;
+        });
 
-                localStorage.setItem('members', JSON.stringify(members))
+        if (!registeredMember) {
+            message.textContent =
+                'No registered member found with this email.';
+            return;
+        }
 
-                para.textContent = 'Account activated successfully!'
-            }
-    }
-    })
+        if (
+            registeredMember.status === 'Pending' ||
+            registeredMember.status === 'Rejected'
+        ) {
+            message.textContent =
+                'Your membership is not approved. You cannot activate your account.';
+            return;
+        }
+
+        if (registeredMember.accountActivated === true) {
+            message.textContent = 'Account already active.';
+            return;
+        }
+
+        registeredMember.password = password;
+        registeredMember.accountActivated = true;
+
+        localStorage.setItem(
+            'members',
+            JSON.stringify(savedMembers)
+        );
+
+        message.textContent = 'Account activated successfully!';
+    });
 }
 
+// --------------------------------------------------
+// 13. LOGIN
+// --------------------------------------------------
 
-const loginForm = document.querySelector('#login-form')
+const loginForm = document.querySelector('#login-form');
 
 if (loginForm) {
     loginForm.addEventListener('submit', function(event) {
-        event.preventDefault()
+        event.preventDefault();
 
-        const email = document.querySelector('#email').value
-        const password = document.querySelector('#password').value
+        const email = document.querySelector('#email').value.trim();
+        const password = document.querySelector('#password').value;
 
         if (!email || !password) {
-            alert('Please enter both email and password')
-            return
+            alert('Please enter both email and password.');
+            return;
         }
 
         const users = [
@@ -628,42 +657,49 @@ if (loginForm) {
                 password: 'leader123',
                 role: 'leadership'
             }
-        ]
+        ];
 
         const leadershipUser = users.find(function(account) {
-            return account.email === email && account.password === password
-        })
+            return account.email === email &&
+                account.password === password;
+        });
 
-        const members = JSON.parse(localStorage.getItem('members')) || []
+        const savedMembers = JSON.parse(
+            localStorage.getItem('members')
+        ) || [];
 
-        const registeredMember = members.find(function(member) {
+        const registeredMember = savedMembers.find(function(member) {
             return member.email === email &&
                 member.password === password &&
                 member.accountActivated === true &&
-                member.status === 'Active'
-        })
+                member.status === 'Active';
+        });
 
-        const user = leadershipUser || registeredMember
+        const user = leadershipUser || registeredMember;
 
         if (!user) {
-            alert('Invalid email or password')
-            return
+            alert('Invalid email or password.');
+            return;
         }
 
-        const role = leadershipUser ? 'leadership' : 'member'
+        const role = leadershipUser ? 'leadership' : 'member';
 
         localStorage.setItem('loggedInUser', JSON.stringify({
             email: user.email,
             role: role
-        }))
+        }));
 
         if (role === 'member') {
-            window.location.href = 'members/dashboard.html'
+            window.location.href = 'members/dashboard.html';
         } else {
-            window.location.href = 'leadership/dashboard.html'
+            window.location.href = 'leadership/dashboard.html';
         }
-    })
+    });
 }
+
+// --------------------------------------------------
+// 14. LOGOUT
+// --------------------------------------------------
 
 const logoutButton = document.querySelector('#logout-button');
 
@@ -674,47 +710,185 @@ if (logoutButton) {
     });
 }
 
+// --------------------------------------------------
+// 15. PROTECT DASHBOARD PAGES
+// --------------------------------------------------
+
 window.addEventListener('pageshow', function() {
-    const loggedInUser = JSON.parse(localStorage.getItem('loggedInUser'))
+    const loggedInUser = JSON.parse(
+        localStorage.getItem('loggedInUser')
+    );
 
-    const currentPath = window.location.pathname
+    const currentPath = window.location.pathname;
 
-    if (currentPath.includes('/members/') &&
-        (!loggedInUser || loggedInUser.role !== 'member')) {
-        window.location.replace('../login.html')
+    if (
+        currentPath.includes('/members/') &&
+        (!loggedInUser || loggedInUser.role !== 'member')
+    ) {
+        window.location.replace('../login.html');
     }
 
-    if (currentPath.includes('/leadership/') &&
-        (!loggedInUser || loggedInUser.role !== 'leadership')) {
-        window.location.replace('../login.html')
+    if (
+        currentPath.includes('/leadership/') &&
+        (!loggedInUser || loggedInUser.role !== 'leadership')
+    ) {
+        window.location.replace('../login.html');
     }
-})
+});
 
-const loggedInUser = JSON.parse(localStorage.getItem('loggedInUser'))
+// --------------------------------------------------
+// 16. MEMBER FINANCIAL STATEMENTS
+// --------------------------------------------------
 
+const currentLoggedInUser = JSON.parse(
+    localStorage.getItem('loggedInUser')
+);
 
-if (loggedInUser && loggedInUser.role === 'member') {
-    const currentMember = members.find(function(member) {
-        return member.email === loggedInUser.email;
+if (
+    currentLoggedInUser &&
+    currentLoggedInUser.role === 'member'
+) {
+    const savedMembers = JSON.parse(
+        localStorage.getItem('members')
+    ) || [];
+
+    const currentMember = savedMembers.find(function(member) {
+        return member.email === currentLoggedInUser.email;
     });
 
-   
-    const contributions = JSON.parse(localStorage.getItem('contributions')) || []
+    if (currentMember) {
 
-    const memberContributions = contributions.filter(function(contribution){
-        return contribution.membershipNumber === currentMember.membershipNumber
-    })
+        // GET CONTRIBUTION RECORDS
+        const contributions = JSON.parse(
+            localStorage.getItem('contributions')
+        ) || [];
 
-    const totalMemberContributions = memberContributions.reduce(function(totalContribution, record){
-        return record.amountPaid + totalContribution
-    }, 0)
+        // GET ONLY THIS MEMBER'S CONTRIBUTIONS
+        const memberContributions = contributions.filter(function(contribution) {
+            return contribution.membershipNumber ===
+                currentMember.membershipNumber;
+        });
 
-   
-    const para = document.querySelector('#statement-total-contributions')
-    para.textContent = `KSh ${totalMemberContributions.toLocaleString()}`
+        // TOTAL CONTRIBUTIONS
+        const totalMemberContributions = memberContributions.reduce(
+            function(total, contribution) {
+                return total + Number(contribution.amountPaid || 0);
+            }, 0
+        );
+
+        const contributionElement = document.querySelector(
+            '#statement-total-contributions'
+        );
+
+        if (contributionElement) {
+            contributionElement.textContent =
+                `KSh ${totalMemberContributions.toLocaleString()}`;
+        }
+
+        // TOTAL LATE PAYMENT FINES
+        const totalLatePaymentFines = memberContributions.reduce(
+            function(total, contribution) {
+                return total + Number(contribution.fines || 0);
+            }, 0
+        );
+
+        const latePaymentFinesElement = document.querySelector(
+            '#late-payment-fines'
+        );
+
+        if (latePaymentFinesElement) {
+            latePaymentFinesElement.textContent =
+                `KSh ${totalLatePaymentFines.toLocaleString()}`;
+        }
+
+        // TOTAL FINES PAID
+        const totalFinesPaid = memberContributions.reduce(
+            function(total, contribution) {
+                return total + Number(contribution.finesPaid || 0);
+            }, 0
+        );
+
+        // OUTSTANDING FINES
+        const outstandingFines =
+            Math.max(0, totalLatePaymentFines - totalFinesPaid);
+
+        const outstandingFinesElement = document.querySelector(
+            '#outstanding-fines'
+        );
+
+        if (outstandingFinesElement) {
+            outstandingFinesElement.textContent =
+                `KSh ${outstandingFines.toLocaleString()}`;
+        }
+
+        // GET DISPATCH RECORDS
+        const dispatches = typeof getDispatches === 'function'
+            ? getDispatches()
+            : JSON.parse(localStorage.getItem('dispatches')) || [];
+
+        // GET THIS MEMBER'S RECEIVED DISPATCHES
+        const memberDispatches = dispatches.filter(function(dispatch) {
+            return (
+                dispatch.membershipNumber === currentMember.membershipNumber &&
+                dispatch.status === 'Received'
+            );
+        });
+
+        // TOTAL DISPATCH ADVANCE
+        const totalDispatchAdvance = memberDispatches.reduce(
+            function(total, dispatch) {
+                return total + Number(dispatch.amount || 0);
+            }, 0
+        );
+
+        const dispatchAdvanceElement = document.querySelector(
+            '#dispatch-advance'
+        );
+
+        if (dispatchAdvanceElement) {
+            dispatchAdvanceElement.textContent =
+                `KSh ${totalDispatchAdvance.toLocaleString()}`;
+        }
+
+        // ADVANCE REPAID
+        const advanceRepaid = Math.min(
+            totalMemberContributions,
+            totalDispatchAdvance
+        );
+
+        const advanceRepaidElement = document.querySelector(
+            '#advance-repaid'
+        );
+
+        if (advanceRepaidElement) {
+            advanceRepaidElement.textContent =
+                `KSh ${advanceRepaid.toLocaleString()}`;
+        }
+
+        // OUTSTANDING ADVANCE
+        const outstandingAdvance =
+            totalDispatchAdvance - advanceRepaid;
+
+        const outstandingAdvanceElement = document.querySelector(
+            '#outstanding-advance'
+        );
+
+        if (outstandingAdvanceElement) {
+            outstandingAdvanceElement.textContent =
+                `KSh ${outstandingAdvance.toLocaleString()}`;
+        }
+
+        // TOTAL OUTSTANDING OBLIGATIONS
+        const totalOutstanding =
+            outstandingAdvance + outstandingFines;
+
+        const totalOutstandingElement = document.querySelector(
+            '#total-outstanding'
+        );
+
+        if (totalOutstandingElement) {
+            totalOutstandingElement.textContent =
+                `KSh ${totalOutstanding.toLocaleString()}`;
+        }
+    }
 }
-
-
-// NOTE:
-// The Edit form loads existing member information.
-// Saving edited information is the next step.
