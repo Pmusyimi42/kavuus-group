@@ -652,7 +652,86 @@
                 </div>
             </div>
         </section>
-     
+        
+        <section id="cycle-management">
+            <h3>Cycle Management</h3>
+
+            <div class="dashboard-card">
+                <h4>Current Active Cycle</h4>
+                <p id="active-cycle-details">
+                    No active cycle.
+                </p>
+
+                <button
+                type="button"
+                id="complete-cycle-button"
+                class="cta-button"
+            >
+                Complete Cycle
+            </button>
+
+             <p id="complete-cycle-message"></p>
+            </div>
+
+            <div class="dashboard-card">
+                <h4>Create New Cycle</h4>
+
+                <form id="create-cycle-form">
+                    <div class="form-group">
+                        <label for="cycle-duration">
+                            Cycle Duration
+                        </label>
+
+                        <select id="cycle-duration" required>
+                            <option value="">Select duration</option>
+                            <option value="2">2 Months</option>
+                            <option value="3">3 Months</option>
+                            <option value="4">4 Months</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="cta-button">
+                        Create Cycle
+                    </button>
+                </form>
+
+                <p id="cycle-message"></p>
+            </div>
+
+            <div class="dashboard-card">
+                <h4>Cycle History</h4>
+
+                <div id="cycle-history">
+                    <p>No previous cycles.</p>
+                </div>
+            </div>
+
+            <div class="dashboard-card">
+            <h4>Cycle Participants</h4>
+
+            <div id="cycle-participants">
+                <p>No participants enrolled yet.</p>
+            </div>
+        </div>
+        <form id="enroll-member-form">
+            <div class="form-group">
+                <label for="participant-member">
+                    Select Member
+                </label>
+
+                <select id="participant-member" required>
+                    <option value="">Select a member</option>
+                </select>
+            </div>
+
+            <button type="submit" class="cta-button">
+                Enrol Member
+            </button>
+        </form>
+
+        <p id="enrollment-message"></p>
+        </section>
+
         <section id="announcements">
             <h3>Group Announcements</h3>
             <form action="" >

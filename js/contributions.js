@@ -88,24 +88,25 @@ function saveDispatches(dispatches) {
     );
 }
 
-function addDispatch(member, scheduledDate) {
+function addDispatch(member, scheduledDate, cycleNumber) {
     const dispatches = getDispatches();
 
     const alreadyExists = dispatches.some(function(dispatch) {
-            return (
-                dispatch.membershipNumber === member.membershipNumber &&
-                dispatch.scheduledDate === scheduledDate
-            );
-        });
+        return (
+            dispatch.membershipNumber === member.membershipNumber &&
+            dispatch.scheduledDate === scheduledDate
+        );
+    });
 
-        if (alreadyExists) {
-            return false;
-        }
+    if (alreadyExists) {
+        return false;
+    }
 
     const newDispatch = {
         membershipNumber: member.membershipNumber,
         memberName: member.fullName,
         scheduledDate: scheduledDate,
+        cycleNumber: cycleNumber,
         amount: 80000,
         status: 'Upcoming',
         actualDateReceived: null
@@ -129,6 +130,16 @@ function markDispatchAsReceived(membershipNumber, scheduledDate, receivedDate) {
 
     // Confirm that the dispatch exists and is still upcoming.
     if (!dispatch || dispatch.status !== 'Upcoming') {
+        return false;
+    }
+
+    const members = getRegisteredMembers();
+
+    const member = members.find(function(item) {
+        return item.membershipNumber === membershipNumber;
+    });
+
+    if (!member || !isEligibleForAdvance(member, dispatch.cycleNumber)) {
         return false;
     }
 
@@ -324,7 +335,19 @@ function handleDispatchForm() {
             return;
         }
 
-        const success = addDispatch(member, scheduledDate);
+       const activeCycle = getActiveCycle();
+       
+
+        if (!activeCycle) {
+            alert('There is no active cycle.');
+            return;
+        }
+
+        const success = addDispatch(
+            member,
+            scheduledDate,
+            activeCycle.cycleNumber
+        );
 
         if (success) {
             message.textContent = 'Dispatch scheduled successfully.';
@@ -1449,20 +1472,26 @@ function saveAdvances(advances) {
     );
 }
 
-function addAdvance(member) {
+function addAdvance(member, cycleNumber) {
     const advances = getAdvances();
 
-    const existingAdvance = advances.find(function(advance) {
-        return advance.membershipNumber === member.membershipNumber;
+    // Check whether the member has an unpaid advance.
+    const outstandingAdvance = advances.find(function(advance) {
+        return (
+            advance.membershipNumber === member.membershipNumber &&
+            Number(advance.outstandingBalance) > 0
+        );
     });
 
-    if (existingAdvance) {
+    if (outstandingAdvance) {
         return false;
     }
 
+    // Create the new advance.
     const newAdvance = {
         membershipNumber: member.membershipNumber,
         memberName: member.fullName,
+        cycleNumber: cycleNumber,
         originalAdvance: 80000,
         amountRepaid: 0,
         outstandingBalance: 80000,
@@ -1472,13 +1501,24 @@ function addAdvance(member) {
     advances.push(newAdvance);
 
     saveAdvances(advances);
-    return true
+
+    return true;
 }
 
 function getCycles() {
     return JSON.parse(
         localStorage.getItem('cycles')
     ) || [];
+}
+
+function getActiveCycle() {
+    const cycles = getCycles();
+
+    
+
+    return cycles.find(function(cycle) {
+        return cycle.status === 'Active';
+    }) || null;
 }
 
 function saveCycles(cycles) {
@@ -1490,6 +1530,14 @@ function saveCycles(cycles) {
 
 function createCycle(durationMonths) {
     const cycles = getCycles();
+
+    const activeCycle = cycles.find(function(cycle) {
+        return cycle.status === 'Active';
+    });
+
+    if (activeCycle) {
+        return false;
+    }
 
     const allowedDurations = [2, 3, 4];
 
@@ -1511,6 +1559,46 @@ function createCycle(durationMonths) {
     return newCycle;
 }
 
+function completeCycle(cycleNumber) {
+    const cycles = getCycles();
+
+    const activeCycle = cycles.find(function(cycle) {
+        return (
+            cycle.cycleNumber === cycleNumber &&
+            cycle.status === 'Active'
+        );
+    });
+
+    if (!activeCycle) {
+        return false;
+    }
+
+    const cycleDispatches = getDispatches().filter(function(dispatch) {
+        return dispatch.cycleNumber === cycleNumber;
+    });
+
+    // Do not complete a cycle that has no dispatches.
+    if (cycleDispatches.length === 0) {
+        return false;
+    }
+
+    // Every dispatch must have been received.
+    const hasPendingDispatch = cycleDispatches.some(function(dispatch) {
+        return dispatch.status !== 'Received';
+    });
+
+    if (hasPendingDispatch) {
+        return false;
+    }
+
+    activeCycle.status = 'Completed';
+    activeCycle.completedDate = new Date().toISOString().split('T')[0];
+
+    saveCycles(cycles);
+
+    return true;
+}
+
 function getCycleParticipants() {
     return JSON.parse(
         localStorage.getItem('cycleParticipants')
@@ -1525,6 +1613,23 @@ function saveCycleParticipants(participants) {
 }
 
 function enrollMemberInCycle(member, cycleNumber, priorityCategory) {
+
+    const cycles = getCycles();
+
+    const cycle = cycles.find(function(cycle) {
+        return cycle.cycleNumber === cycleNumber;
+    });
+
+    if (!cycle || cycle.status !== 'Active') {
+        return false;
+    }
+    const joinedDuringCycle =
+        new Date(member.dateJoined) >= new Date(cycle.startDate);
+
+    const dispatchEligibility = joinedDuringCycle
+        ? 'Next Cycle'
+        : 'Current Cycle';
+
     if (!member || !isEligibleForAdvance(member, cycleNumber)) {
         return false;
     }
@@ -1556,12 +1661,15 @@ function enrollMemberInCycle(member, cycleNumber, priorityCategory) {
     }
 
     const newParticipant = {
-        membershipNumber: member.membershipNumber,
-        memberName: member.fullName,
-        cycleNumber: cycleNumber,
-        priorityCategory: priorityCategory,
-        dispatchStatus: 'Pending'
-    };
+    membershipNumber: member.membershipNumber,
+    memberName: member.fullName,
+    cycleNumber: cycleNumber,
+    priorityCategory: priorityCategory,
+    participationStatus: 'Enrolled',
+    dispatchEligibility: dispatchEligibility,
+    dispatchStatus: 'Pending',
+    dateJoined: new Date().toISOString().split('T')[0]
+};
 
     participants.push(newParticipant);
 
@@ -1569,6 +1677,7 @@ function enrollMemberInCycle(member, cycleNumber, priorityCategory) {
 
     return true;
 }
+
 
 
 const paymentForm = document.querySelector('#payment-form');

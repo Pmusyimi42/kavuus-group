@@ -892,3 +892,236 @@ if (
         }
     }
 }
+
+// --------------------------------------------------
+// CYCLE MANAGEMENT
+// --------------------------------------------------
+
+const createCycleForm = document.querySelector('#create-cycle-form');
+
+if (createCycleForm) {
+    createCycleForm.addEventListener('submit', function(event) {
+        event.preventDefault();
+
+        const durationMonths = Number(
+            document.querySelector('#cycle-duration').value
+        );
+
+        const newCycle = createCycle(durationMonths);
+
+        const message = document.querySelector('#cycle-message');
+
+        if (!newCycle) {
+            message.textContent =
+                'Unable to create cycle. An active cycle may already exist.';
+            return;
+        }
+
+        message.textContent =
+            `Cycle ${newCycle.cycleNumber} created successfully.`;
+        displayActiveCycle()
+        createCycleForm.reset();
+    });
+
+   function displayActiveCycle() {
+    const activeCycle = getActiveCycle();
+
+    const cycleDetails = document.querySelector(
+        '#active-cycle-details'
+    );
+
+    if (!cycleDetails) {
+        return;
+    }
+
+    if (!activeCycle) {
+        cycleDetails.textContent = 'No active cycle.';
+        return;
+    }
+
+    cycleDetails.textContent =
+        `Cycle ${activeCycle.cycleNumber} | ` +
+        `Started: ${activeCycle.startDate} | ` +
+        `Duration: ${activeCycle.durationMonths} months | ` +
+        `Status: ${activeCycle.status}`;
+} 
+
+function displayCycleHistory() {
+    const cycles = getCycles();
+
+    const historyContainer = document.querySelector(
+        '#cycle-history'
+    );
+
+    if (!historyContainer) {
+        return;
+    }
+
+    const completedCycles = cycles.filter(function(cycle) {
+        return cycle.status === 'Completed';
+    });
+
+    if (completedCycles.length === 0) {
+        historyContainer.innerHTML = '<p>No previous cycles.</p>';
+        return;
+    }
+
+    historyContainer.innerHTML = '';
+
+    completedCycles.forEach(function(cycle) {
+        const cycleCard = document.createElement('div');
+
+        cycleCard.classList.add('cycle-history-card');
+
+        cycleCard.innerHTML = `
+            <h5>Cycle ${cycle.cycleNumber}</h5>
+            <p>Started: ${cycle.startDate}</p>
+            <p>Duration: ${cycle.durationMonths} months</p>
+            <p>Completed: ${cycle.completedDate || 'Not recorded'}</p>
+        `;
+
+        historyContainer.appendChild(cycleCard);
+    });
+}
+
+function displayCycleParticipants() {
+    const activeCycle = getActiveCycle();
+
+    const participantsContainer = document.querySelector(
+        '#cycle-participants'
+    );
+
+    if (!participantsContainer) {
+        return;
+    }
+
+    if (!activeCycle) {
+        participantsContainer.textContent = 'No active cycle.';
+        return;
+    }
+
+    const participants = getCycleParticipants().filter(function(participant) {
+        return participant.cycleNumber === activeCycle.cycleNumber;
+    });
+
+    if (participants.length === 0) {
+        participantsContainer.textContent =
+            'No participants enrolled yet.';
+        return;
+    }
+
+    participantsContainer.innerHTML = '';
+
+    participants.forEach(function(participant) {
+        const participantCard = document.createElement('div');
+
+        participantCard.classList.add('participant-card');
+
+        participantCard.textContent =
+            `${participant.memberName} (${participant.membershipNumber}) | ` +
+            `Participation: ${participant.participationStatus} | ` +
+            `Dispatch eligibility: ${participant.dispatchEligibility} | ` +
+            `Priority: ${participant.priorityCategory} | ` +
+            `Dispatch: ${participant.dispatchStatus}`;
+
+                participantsContainer.appendChild(participantCard);
+            });
+}
+
+const completeCycleButton = document.querySelector(
+    '#complete-cycle-button'
+);
+
+if (completeCycleButton) {
+    completeCycleButton.addEventListener('click', function() {
+        const activeCycle = getActiveCycle();
+
+        const message = document.querySelector(
+            '#complete-cycle-message'
+        );
+
+        if (!activeCycle) {
+            message.textContent = 'There is no active cycle.';
+            return;
+        }
+
+        const success = completeCycle(activeCycle.cycleNumber);
+
+        if (!success) {
+            message.textContent =
+                'Cannot complete cycle. Check that all dispatches have been received.';
+            return;
+        }
+
+        message.textContent = 'Cycle completed successfully.';
+
+        displayActiveCycle();
+    });
+}
+
+displayActiveCycle();
+displayCycleHistory();
+displayCycleParticipants();
+
+}
+
+const enrollMemberForm = document.querySelector('#enroll-member-form');
+
+if (enrollMemberForm) {
+    enrollMemberForm.addEventListener('submit', function(event) {
+        event.preventDefault();
+
+        const membershipNumber = document.querySelector(
+            '#participant-member'
+        ).value;
+
+        const member = members.find(function(member) {
+            return member.membershipNumber === membershipNumber;
+        });
+
+        const activeCycle = getActiveCycle();
+
+        const message = document.querySelector('#enrollment-message');
+
+        if (!activeCycle) {
+            message.textContent = 'There is no active cycle.';
+            return;
+        }
+
+        const success = enrollMemberInCycle(
+            member,
+            activeCycle.cycleNumber,
+            'Normal'
+        );
+
+        if (!success) {
+            message.textContent =
+                'Unable to enrol member. Check eligibility or existing enrolment.';
+            return;
+        }
+
+        message.textContent = `${member.fullName} enrolled successfully.`;
+
+        enrollMemberForm.reset();
+
+        displayCycleParticipants();
+    });
+}
+
+const participantSelect = document.querySelector('#participant-member');
+
+if (participantSelect) {
+    members
+    .filter(function(member) {
+        return member.status === 'Active';
+    })
+    .forEach(function(member) {
+        const option = document.createElement('option');
+
+        option.value = member.membershipNumber;
+        option.textContent =
+            `${member.fullName} (${member.membershipNumber})`;
+
+        participantSelect.appendChild(option);
+    });
+}
