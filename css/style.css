@@ -61,6 +61,9 @@ nav a {
     font-weight: bold;
     border-radius: 6px;
     transition: background-color 0.3s ease;
+    border: none;
+    cursor: pointer;
+    font-size: 15px;
 }
 
 .cta-button:hover {
@@ -111,7 +114,7 @@ nav a {
 #membership h2 {
     color: #00695c;
     margin-bottom: 25px;
-    
+
 }
 
 #membership p {
@@ -183,7 +186,19 @@ nav a {
     font-size: 16px;
 }
 
-.form-group input:focus {
+.form-group select,
+.form-group textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    font-size: 16px;
+    background-color: white;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
     outline: none;
     border-color: #00695c;
     box-shadow: 0 0 5px rgba(0, 105, 92, 0.25);
@@ -247,6 +262,30 @@ nav a {
 .contribution-table th {
     background-color: #00695c;
     color: white;
+}
+
+.contribution-table button,
+.application-actions button,
+#edit-member-form button,
+#cancel-profile-edit,
+.receive-dispatch-button {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 5px;
+    background-color: #00695c;
+    color: white;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.contribution-table button + button {
+    margin-left: 8px;
+}
+
+.contribution-table button:hover,
+.application-actions button:hover,
+#edit-member-form button:hover {
+    background-color: #004d40;
 }
 
 header {
@@ -325,6 +364,78 @@ header a {
     width: 100%;
 }
 
+.back-home {
+    text-align: center;
+    margin-top: 15px;
+}
+
+.back-home a {
+    color: #00695c;
+}
+
+#login-message,
+#activation-message {
+    color: #b71c1c;
+    text-align: center;
+    margin-top: 15px;
+    font-weight: bold;
+}
+
+/* announcements */
+.announcement {
+    background-color: white;
+    padding: 15px 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    margin-bottom: 15px;
+}
+
+.announcement h4 {
+    color: #00695c;
+    margin: 0 0 8px;
+}
+
+.announcement p {
+    color: #555;
+    margin: 0 0 8px;
+    line-height: 1.6;
+}
+
+.announcement small {
+    color: #888;
+}
+
+.section-sub {
+    margin-top: 35px;
+}
+
+.statement-summary {
+    background-color: white;
+    padding: 15px 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    margin: 10px 0;
+}
+
+.statement-filter {
+    margin: 20px 0;
+}
+
+.statement-filter input {
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    margin: 0 10px 0 5px;
+}
+
+.cycle-history-card,
+.participant-card {
+    background-color: #f5f8fa;
+    padding: 12px 15px;
+    border-radius: 6px;
+    margin-bottom: 10px;
+}
+
 [hidden] {
     display: none !important;
 }
@@ -341,3 +452,13 @@ header a {
     }
 }
 
+@media print {
+    header, nav, .cta-button, #print-statement,
+    .statement-filter, #edit-profile-button,
+    .payment-form-section, #record-payment {
+        display: none !important;
+    }
+    body {
+        background-color: #ffffff;
+    }
+}

@@ -3,29 +3,43 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>activate account</title>
+    <title>Kavuus Group | Activate Account</title>
+    <link rel="stylesheet" href="css/style.css">
     <script src="js/script.js" defer></script>
+<base target="_blank">
 </head>
 <body>
-    <main>
-        <form action="" id="activation-form">
-            <div class="form-group">
-                <label for="email">Email Address</label>
-                <input type="email" name="email" id="email" required>
-            </div>
-            <div class="form-group">
-                <label for="password">Password</label>
-                <input type="password" id="password" name="password" required>
-            </div>
-            <div class="form-group">
-                <label for="confirm-password">Confirm Password</label>
-                <input type="password" id="confirm-password" name="confirm-password" required>
-            </div>
-            <button type="submit">Activate Account</button>
-          
-        </form>
-        <p id="activation-message"></p>
+    <main class="login-container">
+        <div class="login-card">
+            <h1>Kavuus Group</h1>
+            <p>Together We Grow</p>
+
+            <h2>Activate Your Account</h2>
+            <p>Set a password to start accessing member services.</p>
+
+            <form action="" id="activation-form">
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <input type="email" name="email" id="email" required>
+                </div>
+                <div class="form-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" required>
+                </div>
+                <div class="form-group">
+                    <label for="confirm-password">Confirm Password</label>
+                    <input type="password" id="confirm-password" name="confirm-password" required>
+                </div>
+                <button type="submit" class="cta-button">Activate Account</button>
+
+            </form>
+            <p id="activation-message"></p>
+
+            <p class="back-home">
+                <a href="login.html">Back to Login</a>
+            </p>
+        </div>
     </main>
-    
+
 </body>
 </html>

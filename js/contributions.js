@@ -1,7 +1,53 @@
+// KAVUUS GROUP - CONTRIBUTIONS, PAYMENTS, FINES, DISPATCHES,
+// CYCLES, ADVANCES, LEDGER, ANNOUNCEMENTS RENDERING
+
 const MONTHLY_CONTRIBUTION = 2000;
 const LATE_FINE = 100;
 const PAYMENT_DEADLINE = 5;
+const DISPATCH_AMOUNT = 80000;
+
+function uid() {
+    if (window.crypto && typeof crypto.randomUUID === 'function') {
+        return crypto.randomUUID();
+    }
+    return 'id-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+}
+
+// --------------------------------------------------
+// CURRENT MEMBER (replaces the hardcoded 'KVG001')
+// --------------------------------------------------
+
+function getCurrentMember() {
+    const loggedInUser = JSON.parse(localStorage.getItem('loggedInUser'));
+
+    if (!loggedInUser || loggedInUser.role !== 'member') {
+        return null;
+    }
+
+    return getRegisteredMembers().find(function(member) {
+        return member.email === loggedInUser.email;
+    }) || null;
+}
+
+function getCurrentMembershipNumber() {
+    const member = getCurrentMember();
+    return member ? member.membershipNumber : null;
+}
+
+// --------------------------------------------------
+// MEMBERS
+// --------------------------------------------------
+
+function getRegisteredMembers() {
+    return JSON.parse(localStorage.getItem('members')) || [];
+}
+
+// --------------------------------------------------
+// CONTRIBUTIONS
+// --------------------------------------------------
+
 const contributionsTable = document.querySelector('#contributions-list');
+
 function generateMonthlyContributions(members, year, monthIndex) {
     const contributions = [];
 
@@ -17,6 +63,7 @@ function generateMonthlyContributions(members, year, monthIndex) {
             amountPaid: 0,
             balance: MONTHLY_CONTRIBUTION,
             fines: 0,
+            finesPaid: 0,
             paymentStatus: 'Not Paid',
             lastFineApplied: null,
             year: year,
@@ -29,26 +76,16 @@ function generateMonthlyContributions(members, year, monthIndex) {
     return contributions;
 }
 
-function getRegisteredMembers() {
-    return JSON.parse(localStorage.getItem('members')) || [];
-}
-
 function createMonthlyRecords(year, monthIndex) {
-    const members = getRegisteredMembers();
-
-    const contributions = generateMonthlyContributions(
-        members,
+    return generateMonthlyContributions(
+        getRegisteredMembers(),
         year,
         monthIndex
     );
-
-    return contributions;
 }
 
 function saveContributions(newContributions) {
-    const existingContributions = JSON.parse(
-        localStorage.getItem('contributions')
-    ) || [];
+    const existingContributions = getContributions();
 
     newContributions.forEach(function(newRecord) {
         const alreadyExists = existingContributions.some(function(record) {
@@ -70,451 +107,208 @@ function saveContributions(newContributions) {
 }
 
 function getContributions() {
-    return JSON.parse(
-        localStorage.getItem('contributions')
-    ) || [];
+    return JSON.parse(localStorage.getItem('contributions')) || [];
 }
 
-function getDispatches() {
-    return JSON.parse(
-        localStorage.getItem('dispatches')
-    ) || [];
+// --------------------------------------------------
+// PAYMENTS
+// --------------------------------------------------
+
+function getPayments() {
+    return JSON.parse(localStorage.getItem('payments')) || [];
 }
 
-function saveDispatches(dispatches) {
-    localStorage.setItem(
-        'dispatches',
-        JSON.stringify(dispatches)
-    );
+function savePayments(payments) {
+    localStorage.setItem('payments', JSON.stringify(payments));
 }
 
-function addDispatch(member, scheduledDate, cycleNumber) {
-    const dispatches = getDispatches();
-
-    const alreadyExists = dispatches.some(function(dispatch) {
-        return (
-            dispatch.membershipNumber === member.membershipNumber &&
-            dispatch.scheduledDate === scheduledDate
-        );
-    });
-
-    if (alreadyExists) {
-        return false;
-    }
-
-    const newDispatch = {
-        membershipNumber: member.membershipNumber,
-        memberName: member.fullName,
-        scheduledDate: scheduledDate,
-        cycleNumber: cycleNumber,
-        amount: 80000,
-        status: 'Upcoming',
-        actualDateReceived: null
-    };
-
-    dispatches.push(newDispatch);
-
-    saveDispatches(dispatches);
-    return true;
-}
-
-function markDispatchAsReceived(membershipNumber, scheduledDate, receivedDate) {
-    const dispatches = getDispatches();
-
-    const dispatch = dispatches.find(function(item) {
-        return (
-            item.membershipNumber === membershipNumber &&
-            item.scheduledDate === scheduledDate
-        );
-    });
-
-    // Confirm that the dispatch exists and is still upcoming.
-    if (!dispatch || dispatch.status !== 'Upcoming') {
-        return false;
-    }
-
-    const members = getRegisteredMembers();
-
-    const member = members.find(function(item) {
-        return item.membershipNumber === membershipNumber;
-    });
-
-    if (!member || !isEligibleForAdvance(member, dispatch.cycleNumber)) {
-        return false;
-    }
-
-    const advances = getAdvances();
-
-    // Check whether the member has an outstanding advance.
-    const existingOutstandingAdvance = advances.find(function(advance) {
-        return (
-            advance.membershipNumber === membershipNumber &&
-            Number(advance.outstandingBalance) > 0
-        );
-    });
-
-    if (existingOutstandingAdvance) {
-        return false;
-    }
-
-    const memberCredits = JSON.parse(
-        localStorage.getItem('memberCredits')
-    ) || [];
-
-    // Calculate the member's total available credits.
-    const availableCredit = memberCredits
-        .filter(function(credit) {
-            return credit.membershipNumber === membershipNumber;
+function findLastVerifiedPaymentForMonth(membershipNumber, year, monthIndex) {
+    return getPayments()
+        .filter(function(payment) {
+            if (payment.membershipNumber !== membershipNumber ||
+                payment.status !== 'Verified') {
+                return false;
+            }
+            const paidDate = new Date(payment.paymentDate);
+            return paidDate.getFullYear() === year &&
+                paidDate.getMonth() === monthIndex;
         })
-        .reduce(function(total, credit) {
-            return total + Math.max(0, Number(credit.amount) || 0);
-        }, 0);
-
-    const grossAllocation = Number(dispatch.grossAllocation) || 80000;
-
-    const creditApplied = Math.min(
-        availableCredit,
-        grossAllocation
-    );
-
-    const netAdvance = grossAllocation - creditApplied;
-
-    // Deduct the credits applied to this dispatch.
-    let creditToConsume = creditApplied;
-
-    const updatedCredits = memberCredits.map(function(credit) {
-        if (
-            credit.membershipNumber !== membershipNumber ||
-            creditToConsume <= 0
-        ) {
-            return credit;
-        }
-
-        const creditAmount = Math.max(
-            0,
-            Number(credit.amount) || 0
-        );
-
-        const amountToConsume = Math.min(
-            creditAmount,
-            creditToConsume
-        );
-
-        creditToConsume -= amountToConsume;
-
-        return {
-            ...credit,
-            amount: creditAmount - amountToConsume
-        };
-    }).filter(function(credit) {
-        return Number(credit.amount) > 0;
-    });
-
-    // Create the member's advance record.
-    const newAdvance = {
-        membershipNumber: membershipNumber,
-        memberName: dispatch.memberName,
-        cycleNumber: dispatch.cycleNumber ?? null,
-        grossAllocation: grossAllocation,
-        creditApplied: creditApplied,
-        originalAdvance: netAdvance,
-        amountRepaid: 0,
-        outstandingBalance: netAdvance,
-        repaymentStatus: netAdvance === 0
-            ? 'Fully Repaid'
-            : 'Not Started',
-        dateIssued: receivedDate
-    };
-
-    advances.push(newAdvance);
-
-    // Update the dispatch record.
-    dispatch.grossAllocation = grossAllocation;
-    dispatch.creditApplied = creditApplied;
-    dispatch.amount = netAdvance;
-    dispatch.status = 'Received';
-    dispatch.actualDateReceived = receivedDate;
-
-    // Save all changes.
-    saveAdvances(advances);
-    saveDispatches(dispatches);
-
-    localStorage.setItem(
-        'memberCredits',
-        JSON.stringify(updatedCredits)
-    );
-
-    return true;
+        .sort(function(a, b) {
+            return new Date(b.paymentDate) - new Date(a.paymentDate);
+        })[0] || null;
 }
 
+// --------------------------------------------------
+// MEETING FINES (new data model)
+// --------------------------------------------------
 
-function renderDispatches() {
-    const dispatchTable = document.querySelector('#dispatch-list');
-
-    if (!dispatchTable) return;
-
-    const dispatches = getDispatches();
-
-    dispatchTable.innerHTML = '';
-
-    if (dispatches.length === 0) {
-        dispatchTable.innerHTML = `
-            <tr>
-                <td colspan="7">No dispatch records found.</td>
-            </tr>
-        `;
-        return;
-    }
-
-    dispatches.forEach(function(dispatch) {
-        const row = document.createElement('tr');
-
-        row.innerHTML = `
-            <td>${dispatch.membershipNumber}</td>
-            <td>${dispatch.memberName}</td>
-            <td>${dispatch.scheduledDate}</td>
-            <td>KSh ${dispatch.amount.toLocaleString()}</td>
-            <td>${dispatch.status}</td>
-            <td>${dispatch.actualDateReceived || '--'}</td>
-            <td>
-                ${dispatch.status === 'Upcoming'
-                    ? `<button class="receive-dispatch-button"
-                        data-membership-number="${dispatch.membershipNumber}"
-                        data-scheduled-date="${dispatch.scheduledDate}">
-                        Mark Received
-                    </button>`
-                    : 'Completed'}
-            </td>
-        `;
-
-        dispatchTable.appendChild(row);
-    });
+function getMeetingFines() {
+    return JSON.parse(localStorage.getItem('meetingFines')) || [];
 }
 
-function populateDispatchMembers() {
-    const memberSelect = document.querySelector('#dispatch-member');
+function saveMeetingFines(fines) {
+    localStorage.setItem('meetingFines', JSON.stringify(fines));
+}
 
-    if (!memberSelect) return;
+function populateFineMembers() {
+    const fineMemberSelect = document.querySelector('#fine-member');
 
-    const members = getRegisteredMembers();
+    if (!fineMemberSelect) return;
 
-    members.forEach(function(member) {
+    fineMemberSelect.innerHTML = '<option value="">Select Member</option>';
+
+    getRegisteredMembers().forEach(function(member) {
         const option = document.createElement('option');
 
         option.value = member.membershipNumber;
-        option.textContent = `${member.fullName} (${member.membershipNumber})`;
+        option.textContent =
+            `${member.membershipNumber} - ${member.fullName}`;
 
-        memberSelect.appendChild(option);
+        fineMemberSelect.appendChild(option);
     });
 }
 
-function handleDispatchForm() {
-    const dispatchForm = document.querySelector('#dispatch-form');
+function handleMeetingFineForm() {
+    const form = document.querySelector('#meeting-fine-form');
 
-    if (!dispatchForm) return;
+    if (!form) return;
 
-    dispatchForm.addEventListener('submit', function(event) {
+    form.addEventListener('submit', function(event) {
         event.preventDefault();
 
         const membershipNumber =
-            document.querySelector('#dispatch-member').value;
+            document.querySelector('#fine-member').value;
 
-        const scheduledDate =
-            document.querySelector('#scheduled-dispatch-date').value;
-
-        const members = getRegisteredMembers();
-
-        const member = members.find(function(item) {
-            return item.membershipNumber === membershipNumber;
+        const member = getRegisteredMembers().find(function(member) {
+            return member.membershipNumber === membershipNumber;
         });
 
-        const message = document.querySelector('#dispatch-message');
+        const message = document.querySelector('#meeting-fine-message');
 
         if (!member) {
             message.textContent = 'Please select a valid member.';
             return;
         }
 
-       const activeCycle = getActiveCycle();
-       
+        const fines = getMeetingFines();
 
-        if (!activeCycle) {
-            alert('There is no active cycle.');
-            return;
-        }
-
-        const success = addDispatch(
-            member,
-            scheduledDate,
-            activeCycle.cycleNumber
-        );
-
-        if (success) {
-            message.textContent = 'Dispatch scheduled successfully.';
-            dispatchForm.reset();
-            renderDispatches();
-        } else {
-            message.textContent = 'This member already has a dispatch scheduled for this date.';
-        }
-    });
-}
-
-function handleDispatchActions() {
-    const dispatchTable = document.querySelector('#dispatch-list');
-
-    if (!dispatchTable) return;
-
-    dispatchTable.addEventListener('click', function(event) {
-        if (!event.target.classList.contains('receive-dispatch-button')) {
-            return;
-        }
-
-        const membershipNumber =
-            event.target.dataset.membershipNumber;
-
-        const scheduledDate =
-            event.target.dataset.scheduledDate;
-
-        const receivedDate = prompt('Enter the actual date received (YYYY-MM-DD):');
-
-        if (!receivedDate) return;
-
-        const success = markDispatchAsReceived(
-            membershipNumber,
-            scheduledDate,
-            receivedDate
-        );
-        renderGroupReserve();
-
-
-        if (success) {
-            renderDispatches();
-        }
-    });
-}
-
-function renderMemberDispatch() {
-    const currentMember = 'KVG001';
-
-    const dispatches = getDispatches();
-
-    const myDispatches = dispatches.filter(function(dispatch) {
-        return dispatch.membershipNumber === currentMember;
-    });
-
-    const statusElement = document.querySelector('#member-dispatch-status');
-    const dateElement = document.querySelector('#member-dispatch-date');
-
-    if (!statusElement || !dateElement) return;
-
-    if (myDispatches.length === 0) {
-        statusElement.textContent = 'No dispatch record found';
-        dateElement.textContent = '';
-        return;
-    }
-
-    const latestDispatch = myDispatches[myDispatches.length - 1];
-
-    statusElement.textContent = latestDispatch.status;
-
-    if (latestDispatch.status === 'Received') {
-        dateElement.textContent =
-            `Received on: ${latestDispatch.actualDateReceived}`;
-    } else {
-        dateElement.textContent =
-            `Scheduled for: ${latestDispatch.scheduledDate}`;
-    }
-}
-
-function populateContributionMonthFilter() {
-    const contributions = getContributions();
-    const monthFilter = document.querySelector('#contribution-month');
-
-    if (!monthFilter) return;
-    const today = new Date();
-
-    const currentMonthKey =
-        `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
-
-    const months = new Map();
-
-    // Always include the current month
-    months.set(
-        currentMonthKey,
-        today.toLocaleString('en', {
-            month: 'long',
-            year: 'numeric'
-        })
-    );
-
-    // Collect months from saved contribution records
-    contributions.forEach(function(contribution) {
-        const key =
-            `${contribution.year}-${String(contribution.monthIndex + 1).padStart(2, '0')}`;
-
-        months.set(key, contribution.month);
-    });
-
-    monthFilter.innerHTML = '';
-
-    [...months.entries()]
-        .sort((a, b) => b[0].localeCompare(a[0]))
-        .forEach(function([key, monthName]) {
-            const option = document.createElement('option');
-
-            option.value = key;
-            option.textContent = monthName;
-
-            monthFilter.appendChild(option);
+        fines.push({
+            id: uid(),
+            membershipNumber: member.membershipNumber,
+            memberName: member.fullName,
+            date: document.querySelector('#fine-date').value,
+            amount: Number(document.querySelector('#fine-amount').value),
+            reason: document.querySelector('#fine-reason').value.trim(),
+            amountPaid: 0,
+            status: 'Unpaid'
         });
 
-    monthFilter.value = currentMonthKey;
+        saveMeetingFines(fines);
+
+        message.textContent = 'Meeting fine recorded.';
+
+        renderMeetingFines();
+        renderFinancialReports();
+
+        form.reset();
+    });
 }
 
-function renderContributions() {
-    const monthFilter = document.querySelector('#contribution-month');
+function renderMeetingFines() {
+    const tableBody = document.querySelector('#meeting-fines-list');
 
-    if (!monthFilter || !contributionsTable) return;
+    if (!tableBody) return;
 
-    const contributions = getContributions();
-    const selectedMonth = monthFilter.value;
+    const fines = getMeetingFines();
 
-    const filteredContributions = contributions.filter(function(contribution) {
-        const contributionMonth =
-            `${contribution.year}-${String(contribution.monthIndex + 1).padStart(2, '0')}`;
+    tableBody.innerHTML = '';
 
-        return contributionMonth === selectedMonth;
-    });
-
-    contributionsTable.innerHTML = '';
-
-    if (filteredContributions.length === 0) {
-        contributionsTable.innerHTML = `
+    if (fines.length === 0) {
+        tableBody.innerHTML = `
             <tr>
-                <td colspan="9">No contribution records for this month.</td>
+                <td colspan="6">No meeting fines recorded yet.</td>
             </tr>
         `;
         return;
     }
 
-    filteredContributions.forEach(function(contribution) {
+    fines.forEach(function(fine) {
         const row = document.createElement('tr');
 
         row.innerHTML = `
-            <td>${contribution.membershipNumber}</td>
-            <td>${contribution.memberName}</td>
-            <td>${contribution.month}</td>
-            <td>KSh ${contribution.amountDue.toLocaleString()}</td>
-            <td>KSh ${contribution.amountPaid.toLocaleString()}</td>
-            <td>KSh ${contribution.balance.toLocaleString()}</td>
-            <td>—</td>
-            <td>—</td>
-            <td>${contribution.paymentStatus}</td>
+            <td>${fine.date}</td>
+            <td>${fine.membershipNumber}</td>
+            <td></td>
+            <td>KSh ${Number(fine.amount).toLocaleString()}</td>
+            <td>${fine.reason}</td>
+            <td>
+                ${fine.status === 'Unpaid'
+                    ? `<button type="button" class="pay-fine-button"
+                        data-fine-id="${fine.id}">Mark Paid</button>`
+                    : 'Paid'}
+            </td>
         `;
 
-        contributionsTable.appendChild(row);
+        row.querySelectorAll('td')[2].textContent = fine.memberName;
+
+        tableBody.appendChild(row);
     });
 }
+
+function handleMeetingFineActions() {
+    const tableBody = document.querySelector('#meeting-fines-list');
+
+    if (!tableBody) return;
+
+    tableBody.addEventListener('click', function(event) {
+        if (!event.target.classList.contains('pay-fine-button')) return;
+
+        const fines = getMeetingFines();
+
+        const fine = fines.find(function(item) {
+            return item.id === event.target.dataset.fineId;
+        });
+
+        if (!fine) return;
+
+        fine.status = 'Paid';
+
+        saveMeetingFines(fines);
+
+        renderMeetingFines();
+        renderFinancialReports();
+    });
+}
+
+function renderMemberMeetingFines() {
+    const element = document.querySelector('#missed-meeting-fines');
+
+    if (!element) return;
+
+    const membershipNumber = getCurrentMembershipNumber();
+
+    if (!membershipNumber) {
+        element.textContent = 'KSh 0';
+        return;
+    }
+
+    const unpaid = getMeetingFines().filter(function(fine) {
+        return fine.membershipNumber === membershipNumber &&
+            fine.status === 'Unpaid';
+    });
+
+    const total = unpaid.reduce(function(sum, fine) {
+        return sum + Number(fine.amount || 0);
+    }, 0);
+
+    element.textContent = unpaid.length === 0
+        ? 'KSh 0'
+        : `KSh ${total.toLocaleString()} (${unpaid.length} unpaid)`;
+}
+
+// --------------------------------------------------
+// FINES ACCRUAL
+// --------------------------------------------------
 
 function formatLocalDate(date) {
     const year = date.getFullYear();
@@ -523,7 +317,6 @@ function formatLocalDate(date) {
 
     return `${year}-${month}-${day}`;
 }
-
 
 function calculateLateFine(contribution, currentDate) {
     const firstFineDate = new Date(
@@ -554,14 +347,13 @@ function calculateLateFine(contribution, currentDate) {
     return contribution.fines;
 }
 
-
 function updateContributionFines() {
     const contributions = getContributions();
     const today = new Date();
 
     contributions.forEach(function(contribution) {
         calculateLateFine(contribution, today);
-        
+
         contribution.balance =
             contribution.amountDue - contribution.amountPaid;
 
@@ -574,212 +366,57 @@ function updateContributionFines() {
         }
     });
 
-    localStorage.setItem(
-        'contributions',
-        JSON.stringify(contributions)
-    );
+    localStorage.setItem('contributions', JSON.stringify(contributions));
 }
 
+// --------------------------------------------------
+// PAYMENT ALLOCATION TRAIL
+// Every verified payment gets an itemized record of where each
+// shilling went, so payments always reconcile with the books.
+// --------------------------------------------------
 
-const fines = [
-    {
-        membershipNumber: 'KVG001',
-        month: 'January 2026',
-        amount: 100,
-        amountPaid: 0,
-        balance: 100
-    },
-    {
-        membershipNumber: 'KVG001',
-        month: 'February 2026',
-        amount: 100,
-        amountPaid: 0,
-        balance: 100
-    },
-    {
-        membershipNumber: 'KVG002',
-        month: 'January 2026',
-        amount: 100,
-        amountPaid: 0,
-        balance: 100
-    }
-];
-function allocatePayment(payment, contributions, fines, membershipNumber) {
-        
-
-    const memberFines = fines.filter(function(fine) {
-        return fine.membershipNumber === membershipNumber;
-    });
-    // Sort fines from oldest to newest
-    memberFines.sort(function(a, b) {
-        return new Date(a.month) - new Date(b.month);
-    });
-    // Pay outstanding fines first
-    memberFines.forEach(function(fine) {
-        if (payment <= 0) return;
-
-        const amountToPay = Math.min(payment, fine.balance);
-
-        fine.amountPaid += amountToPay;
-        fine.balance -= amountToPay;
-        payment -= amountToPay;
-    });
-
-            // Get this member's contributions
-        const memberContributions = contributions.filter(function(contribution) {
-            return contribution.membershipNumber === membershipNumber;
-        });
-
-        // Sort contributions from oldest to newest
-        memberContributions.sort(function(a, b) {
-            return new Date(a.month) - new Date(b.month);
-        });
-
-        // Pay outstanding monthly contributions
-    memberContributions.forEach(function(contribution) {
-        if (payment <= 0) return;
-
-        const amountToPay = Math.min(payment, contribution.balance);
-
-        contribution.amountPaid += amountToPay;
-        contribution.balance -= amountToPay;
-        payment -= amountToPay;
-    });
-
-  return {
-        fines: memberFines,
-        contributions: memberContributions,
-        unallocatedAmount: payment
-    };
-}
-populateContributionMonthFilter()
-renderContributions();
-updateContributionSummary();
-populatePaymentMembers();
-renderMpesaTransactions();
-renderTransactionSummary();
-renderPendingPayments();
-renderMyPayments()
-renderMemberContributions();
-updateContributionFines();
-renderMemberSummary()
-renderMemberDispatch();
-renderDispatches();
-renderTotalMembers();
-populateDispatchMembers();
-handleDispatchForm();
-handleDispatchActions();
-renderPendingApplications();
-renderMonthlyContributions();
-handleGroupTransactionForm();
-renderGroupTransactions();
-renderGroupReserve();
-
-function updateContributionSummary() {
-    const monthFilter = document.querySelector('#contribution-month');
-
-    if (!monthFilter) return;
-
-    const expectedElement = document.querySelector('#expected-contributions');
-    const receivedElement = document.querySelector('#received-contributions');
-    const outstandingElement = document.querySelector('#outstanding-contributions');
-
-    if (!expectedElement || !receivedElement || !outstandingElement) return;
-
-    const contributions = getContributions();
-    const selectedMonth = monthFilter.value;
-
-    const filteredContributions = contributions.filter(function(contribution) {
-        const contributionMonth =
-            `${contribution.year}-${String(contribution.monthIndex + 1).padStart(2, '0')}`;
-
-        return contributionMonth === selectedMonth;
-    });
-
-    const expected = filteredContributions.reduce(function(total, contribution) {
-        return total + contribution.amountDue;
-    }, 0);
-
-    const received = filteredContributions.reduce(function(total, contribution) {
-        return total + contribution.amountPaid;
-    }, 0);
-
-    const outstanding = filteredContributions.reduce(function(total, contribution) {
-        return total + contribution.balance;
-    }, 0);
-
-    expectedElement.textContent = `KSh ${expected.toLocaleString()}`;
-    receivedElement.textContent = `KSh ${received.toLocaleString()}`;
-    outstandingElement.textContent = `KSh ${outstanding.toLocaleString()}`;
+function getPaymentAllocations() {
+    return JSON.parse(localStorage.getItem('paymentAllocations')) || [];
 }
 
-function populatePaymentMembers() {
-    const paymentMember = document.querySelector('#payment-member');
-
-    if (!paymentMember) return;
-
-    const members = getRegisteredMembers();
-
-    paymentMember.innerHTML = '<option value="">Select Member</option>';
-
-    members.forEach(function(member) {
-        const option = document.createElement('option');
-
-        option.value = member.membershipNumber;
-        option.textContent =
-            `${member.membershipNumber} - ${member.fullName}`;
-
-        paymentMember.appendChild(option);
-    });
+function savePaymentAllocations(records) {
+    localStorage.setItem('paymentAllocations', JSON.stringify(records));
 }
 
-function renderPendingPayments() {
-    const payments = JSON.parse(localStorage.getItem('payments')) || [];
-    const paymentsTable = document.querySelector('#pending-payments-list');
-    if (!paymentsTable) return;
-    paymentsTable.innerHTML = '';
+function getPaymentAllocation(paymentId) {
+    return getPaymentAllocations().find(function(record) {
+        return record.paymentId === paymentId;
+    }) || null;
+}
 
-    const pendingPayments = payments.filter(function(payment) {
-        return payment.status === 'Pending';
-    });
+function formatAllocationBreakdown(paymentId) {
+    const record = getPaymentAllocation(paymentId);
 
-    if (pendingPayments.length === 0) {
-        paymentsTable.innerHTML = `
-            <tr>
-                <td colspan="7">No pending payments.</td>
-            </tr>
-        `;
-        return;
+    if (!record) {
+        return 'Verified before reconciliation tracking';
     }
 
-    pendingPayments.forEach(function(payment) {
-        const row = document.createElement('tr');
+    return record.allocations.map(function(allocation) {
+        const label = allocation.detail
+            ? `${allocation.type} (${allocation.detail})`
+            : allocation.type;
 
-        row.innerHTML = `
-            <td>${payment.membershipNumber}</td>
-            <td>KSh ${payment.amount.toLocaleString()}</td>
-            <td>${payment.paymentDate}</td>
-            <td>${payment.reference}</td>
-            <td>${payment.method}</td>
-            <td>${payment.status}</td>
-            <td>
-                <button type="button"
-                    class="verify-payment-button"
-                    data-payment-id="${payment.id}">
-                    Verify
-                </button>
-
-                <button type="button"
-                    class="reject-payment-button"
-                    data-payment-id="${payment.id}">
-                    Reject
-                </button>
-            </td>
-        `;
-
-        paymentsTable.appendChild(row);
-    });
+        return `${label}: KSh ${Number(allocation.amount).toLocaleString()}`;
+    }).join('; ');
 }
+
+// --------------------------------------------------
+// VERIFIED PAYMENT ALLOCATION
+// --------------------------------------------------
+
+function getAdvanceRepayments() {
+    return JSON.parse(localStorage.getItem('advanceRepayments')) || [];
+}
+
+function saveAdvanceRepayments(repayments) {
+    localStorage.setItem('advanceRepayments', JSON.stringify(repayments));
+}
+
 
 function allocateVerifiedPayment(payment) {
     if (
@@ -803,10 +440,52 @@ function allocateVerifiedPayment(payment) {
 
     const contributions = getContributions();
 
-    const memberContributions = contributions.filter(function(contribution) {
-        return contribution.membershipNumber === payment.membershipNumber;
+    const member = getRegisteredMembers().find(function(item) {
+        return item.membershipNumber === payment.membershipNumber;
     });
 
+    if (!member || !member.dateJoined) {
+        return 0;
+    }
+
+    const joinedDate = new Date(member.dateJoined);
+
+    if (isNaN(joinedDate.getTime())) {
+        return 0;
+    }
+
+    // Get only contribution records whose deadlines
+    // were not before the member joined.
+    const memberContributions = contributions.filter(function(contribution) {
+        if (contribution.membershipNumber !== payment.membershipNumber) {
+            return false;
+        }
+
+        const year = Number(contribution.year);
+        const monthName = String(contribution.month).split(' ')[0];
+
+        const monthIndex = new Date(
+            `${monthName} 1, ${year}`
+        ).getMonth();
+
+        if (!Number.isInteger(year) || isNaN(monthIndex)) {
+            return false;
+        }
+
+        const deadline = new Date(
+            year,
+            monthIndex,
+            5,
+            23,
+            59,
+            59,
+            999
+        );
+
+        return deadline > joinedDate;
+    });
+
+    // Oldest contribution records first.
     memberContributions.sort(function(a, b) {
         return Number(a.year) - Number(b.year) ||
             Number(a.monthIndex) - Number(b.monthIndex);
@@ -833,13 +512,20 @@ function allocateVerifiedPayment(payment) {
 
     const hadOutstandingAdvance = Boolean(memberAdvance);
 
+    let totalRepaidFromThisPayment = 0;
+
     let creditCreated = false;
 
-    // Process the member's oldest outstanding obligations first.
+    // Itemized record of where the payment goes.
+    const allocations = [];
+
+    // --------------------------------------------------
+    // 1. PAY CONTRIBUTION FINES FIRST.
+    // --------------------------------------------------
+
     memberContributions.forEach(function(contribution) {
         if (remainingAmount <= 0) return;
 
-        // 1. Pay outstanding fines first.
         const finesPaid = Number(contribution.finesPaid) || 0;
         const totalFines = Number(contribution.fines) || 0;
 
@@ -848,19 +534,84 @@ function allocateVerifiedPayment(payment) {
             totalFines - finesPaid
         );
 
-        if (outstandingFine > 0) {
-            const finePayment = Math.min(
-                remainingAmount,
-                outstandingFine
+        if (outstandingFine <= 0) return;
+
+        const finePayment = Math.min(
+            remainingAmount,
+            outstandingFine
+        );
+
+        contribution.finesPaid = finesPaid + finePayment;
+
+        allocations.push({
+            type: 'Fine',
+            detail: contribution.month,
+            amount: finePayment
+        });
+
+        remainingAmount -= finePayment;
+    });
+
+    // --------------------------------------------------
+    // 2. PAY MEETING FINES SECOND.
+    // --------------------------------------------------
+
+    const meetingFines = getMeetingFines();
+
+    let meetingFinesChanged = false;
+
+    meetingFines
+        .filter(function(fine) {
+            return (
+                fine.membershipNumber === payment.membershipNumber &&
+                fine.status === 'Unpaid'
+            );
+        })
+        .sort(function(a, b) {
+            return new Date(a.date) - new Date(b.date);
+        })
+        .forEach(function(fine) {
+            if (remainingAmount <= 0) return;
+
+            const outstanding = Math.max(
+                0,
+                Number(fine.amount) -
+                (Number(fine.amountPaid) || 0)
             );
 
-            contribution.finesPaid = finesPaid + finePayment;
-            remainingAmount -= finePayment;
-        }
+            if (outstanding <= 0) return;
 
+            const paymentTowardFine = Math.min(
+                remainingAmount,
+                outstanding
+            );
+
+            fine.amountPaid =
+                (Number(fine.amountPaid) || 0) +
+                paymentTowardFine;
+
+            if (fine.amountPaid >= Number(fine.amount)) {
+                fine.status = 'Paid';
+            }
+
+            allocations.push({
+                type: 'Meeting Fine',
+                detail: fine.reason,
+                amount: paymentTowardFine
+            });
+
+            remainingAmount -= paymentTowardFine;
+
+            meetingFinesChanged = true;
+        });
+
+    // --------------------------------------------------
+    // 3. PAY MONTHLY CONTRIBUTIONS THIRD.
+    // --------------------------------------------------
+
+    memberContributions.forEach(function(contribution) {
         if (remainingAmount <= 0) return;
 
-        // 2. Pay the outstanding monthly contribution.
         const amountDue = Number(contribution.amountDue) || 0;
         const amountPaid = Number(contribution.amountPaid) || 0;
 
@@ -879,9 +630,18 @@ function allocateVerifiedPayment(payment) {
         contribution.amountPaid =
             amountPaid + contributionPayment;
 
+        allocations.push({
+            type: 'Contribution',
+            detail: contribution.month,
+            amount: contributionPayment
+        });
+
         remainingAmount -= contributionPayment;
 
-        // 3. Use the contribution payment to repay the advance.
+        // --------------------------------------------------
+        // 4. USE THE CONTRIBUTION PAYMENT TO REPAY ADVANCE.
+        // --------------------------------------------------
+
         if (hadOutstandingAdvance && advanceBalance > 0) {
             const repayment = Math.min(
                 contributionPayment,
@@ -890,8 +650,17 @@ function allocateVerifiedPayment(payment) {
 
             advanceBalance -= repayment;
 
+            totalRepaidFromThisPayment += repayment;
+
+            allocations.push({
+                type: 'Advance Repayment',
+                detail: 'Cycle ' + (memberAdvance.cycleNumber || '-'),
+                amount: repayment
+            });
+
             memberAdvance.amountRepaid =
-                (Number(memberAdvance.amountRepaid) || 0) + repayment;
+                (Number(memberAdvance.amountRepaid) || 0) +
+                repayment;
 
             memberAdvance.outstandingBalance = advanceBalance;
 
@@ -900,8 +669,10 @@ function allocateVerifiedPayment(payment) {
                     ? 'Fully Repaid'
                     : 'Partially Repaid';
 
-            // 4. Any contribution amount beyond the remaining
-            // advance becomes member credit.
+            // --------------------------------------------------
+            // 5. EXCESS AFTER ADVANCE REPAYMENT BECOMES CREDIT.
+            // --------------------------------------------------
+
             const excessAfterRepayment =
                 contributionPayment - repayment;
 
@@ -914,12 +685,20 @@ function allocateVerifiedPayment(payment) {
                 });
 
                 creditCreated = true;
+
+                allocations.push({
+                    type: 'Member Credit',
+                    detail: '',
+                    amount: excessAfterRepayment
+                });
             }
         }
     });
 
-    // Any payment amount left after all monthly obligations
-    // is stored as member credit.
+    // --------------------------------------------------
+    // 6. ANY REMAINING PAYMENT BECOMES MEMBER CREDIT.
+    // --------------------------------------------------
+
     if (remainingAmount > 0) {
         memberCredits.push({
             membershipNumber: payment.membershipNumber,
@@ -929,9 +708,20 @@ function allocateVerifiedPayment(payment) {
         });
 
         creditCreated = true;
+
+        allocations.push({
+            type: 'Member Credit',
+            detail: '',
+            amount: remainingAmount
+        });
+
+        remainingAmount = 0;
     }
 
-    // Update contribution balances and payment statuses.
+    // --------------------------------------------------
+    // 7. UPDATE CONTRIBUTION BALANCES AND STATUSES.
+    // --------------------------------------------------
+
     memberContributions.forEach(function(contribution) {
         contribution.balance = Math.max(
             0,
@@ -948,7 +738,10 @@ function allocateVerifiedPayment(payment) {
         }
     });
 
-    // Save the updated records.
+    // --------------------------------------------------
+    // 8. SAVE ALL UPDATED RECORDS.
+    // --------------------------------------------------
+
     localStorage.setItem(
         'contributions',
         JSON.stringify(contributions)
@@ -965,6 +758,45 @@ function allocateVerifiedPayment(payment) {
         );
     }
 
+    if (meetingFinesChanged) {
+        saveMeetingFines(meetingFines);
+    }
+
+    // --------------------------------------------------
+    // 9. RECORD ADVANCE REPAYMENT HISTORY.
+    // --------------------------------------------------
+
+    if (totalRepaidFromThisPayment > 0) {
+        const repayments = getAdvanceRepayments();
+
+        repayments.push({
+            date: payment.paymentDate,
+            membershipNumber: payment.membershipNumber,
+            reference: payment.reference,
+            amount: totalRepaidFromThisPayment
+        });
+
+        saveAdvanceRepayments(repayments);
+    }
+
+    // --------------------------------------------------
+    // 10. SAVE ITEMIZED PAYMENT ALLOCATION.
+    // --------------------------------------------------
+
+    const allocationRecords = getPaymentAllocations();
+
+    allocationRecords.push({
+        paymentId: payment.id,
+        membershipNumber: payment.membershipNumber,
+        reference: payment.reference,
+        paymentDate: payment.paymentDate,
+        total: Number(payment.amount),
+        allocations: allocations
+    });
+
+    savePaymentAllocations(allocationRecords);
+
+    // Prevent the same payment from being allocated twice.
     allocatedPayments.push(payment.id);
 
     localStorage.setItem(
@@ -978,35 +810,198 @@ function allocateVerifiedPayment(payment) {
 }
 
 
-function countMissedPayments(membershipNumber) {
-    const contributions = getContributions();
+// --------------------------------------------------
+// ADVANCES
+// --------------------------------------------------
 
-    const memberContributions = contributions.filter(function(contribution) {
-        return contribution.membershipNumber === membershipNumber;
+function getAdvances() {
+    return JSON.parse(localStorage.getItem('advances')) || [];
+}
+
+function saveAdvances(advances) {
+    localStorage.setItem('advances', JSON.stringify(advances));
+}
+
+function getAdvanceStats() {
+    const advances = getAdvances();
+
+    return advances.reduce(function(stats, advance) {
+        stats.issued += Number(advance.originalAdvance) ||
+            Number(advance.grossAllocation) || 0;
+        stats.repaid += Number(advance.amountRepaid) || 0;
+        stats.outstanding += Number(advance.outstandingBalance) || 0;
+        return stats;
+    }, { issued: 0, repaid: 0, outstanding: 0 });
+}
+
+function renderAdvancesSummary() {
+    const issuedElement = document.querySelector('#total-advances-issued');
+    const repaidElement = document.querySelector('#total-advances-repaid');
+    const outstandingElement =
+        document.querySelector('#outstanding-advances');
+
+    if (!issuedElement || !repaidElement || !outstandingElement) return;
+
+    const stats = getAdvanceStats();
+
+    issuedElement.textContent = `KSh ${stats.issued.toLocaleString()}`;
+    repaidElement.textContent = `KSh ${stats.repaid.toLocaleString()}`;
+    outstandingElement.textContent = `KSh ${stats.outstanding.toLocaleString()}`;
+}
+
+function renderAdvancesList() {
+    const tableBody = document.querySelector('#advances-list');
+
+    if (!tableBody) return;
+
+    const advances = getAdvances();
+
+    tableBody.innerHTML = '';
+
+    if (advances.length === 0) {
+        tableBody.innerHTML = `
+            <tr>
+                <td colspan="6">No advance records found.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    advances.forEach(function(advance) {
+        const row = document.createElement('tr');
+
+        row.innerHTML = `
+            <td>${advance.membershipNumber}</td>
+            <td></td>
+            <td>KSh ${Number(advance.originalAdvance || advance.grossAllocation || 0).toLocaleString()}</td>
+            <td>KSh ${Number(advance.amountRepaid || 0).toLocaleString()}</td>
+            <td>KSh ${Number(advance.outstandingBalance || 0).toLocaleString()}</td>
+            <td>${advance.repaymentStatus || 'Not Started'}</td>
+        `;
+
+        row.querySelectorAll('td')[1].textContent = advance.memberName;
+
+        tableBody.appendChild(row);
+    });
+}
+
+function renderAdvanceRepayments() {
+    const tableBody = document.querySelector('#advance-repayments-list');
+
+    if (!tableBody) return;
+
+    const repayments = getAdvanceRepayments();
+
+    tableBody.innerHTML = '';
+
+    if (repayments.length === 0) {
+        tableBody.innerHTML = `
+            <tr>
+                <td colspan="5">No advance repayments recorded yet.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    repayments.forEach(function(repayment) {
+        const row = document.createElement('tr');
+
+        row.innerHTML = `
+            <td>${repayment.date}</td>
+            <td>${repayment.membershipNumber}</td>
+            <td>${repayment.reference}</td>
+            <td>KSh ${Number(repayment.amount).toLocaleString()}</td>
+            <td>Verified</td>
+        `;
+
+        tableBody.appendChild(row);
+    });
+}
+
+
+function countMissedPayments(membershipNumber) {
+    const member = getRegisteredMembers().find(function(item) {
+        return item.membershipNumber === membershipNumber;
     });
 
-  return memberContributions.filter(function(contribution) {
-        return Number(contribution.amountPaid) === 0 &&
-            Number(contribution.balance) > 0;
+    if (!member || !member.dateJoined) {
+        return 0;
+    }
+
+    const joinedDate = new Date(member.dateJoined);
+
+    const joinedYear = joinedDate.getFullYear();
+    const joinedMonth = joinedDate.getMonth();
+
+    const today = new Date();
+
+    return getContributions().filter(function(contribution) {
+        if (contribution.membershipNumber !== membershipNumber) {
+            return false;
+        }
+
+        const amountPaid = Number(contribution.amountPaid) || 0;
+        const balance = Number(contribution.balance) || 0;
+
+        // Ignore fully paid contributions.
+        if (amountPaid > 0 || balance <= 0) {
+            return false;
+        }
+
+        const year = Number(contribution.year);
+
+        // Extract the month name from labels such as "January 2026".
+        const monthName = String(contribution.month).split(' ')[0];
+
+        const monthIndex = new Date(
+            `${monthName} 1, ${year}`
+        ).getMonth();
+
+        // Ignore invalid dates.
+        if (!Number.isInteger(year) || isNaN(monthIndex)) {
+            return false;
+        }
+
+        // Ignore months before the member joined.
+        const beforeJoining =
+            year < joinedYear ||
+            (year === joinedYear && monthIndex < joinedMonth);
+
+        if (beforeJoining) {
+            return false;
+        }
+
+        // Payment is overdue only after the 5th.
+        // Payment deadline is the 5th of the month.
+        const deadline = new Date(
+            year,
+            monthIndex,
+            5,
+            23, 59, 59, 999
+        );
+
+        // Do not count a deadline that passed before the member joined.
+        if (deadline <= joinedDate) {
+            return false;
+        }
+
+        // Count only if the deadline has passed.
+        return today > deadline;
+
     }).length;
 }
+
 
 function isEligibleForAdvance(member, cycleNumber) {
     if (!member || member.status !== 'Active') {
         return false;
     }
 
-    const missedPayments = countMissedPayments(
-        member.membershipNumber
-    );
-
-    if (missedPayments >= 3) {
+    if (countMissedPayments(member.membershipNumber) >= 3) {
         return false;
     }
 
-    const advances = getAdvances();
-
-    const alreadyReceived = advances.some(function(advance) {
+    const alreadyReceived = getAdvances().some(function(advance) {
         return (
             advance.membershipNumber === member.membershipNumber &&
             advance.cycleNumber === cycleNumber
@@ -1015,16 +1010,672 @@ function isEligibleForAdvance(member, cycleNumber) {
 
     return !alreadyReceived;
 }
-const pendingPaymentsTable = document.querySelector('#pending-payments-list');
 
-if (pendingPaymentsTable) {
+// --------------------------------------------------
+// DISPATCHES
+// --------------------------------------------------
+
+function getDispatches() {
+    return JSON.parse(localStorage.getItem('dispatches')) || [];
+}
+
+function saveDispatches(dispatches) {
+    localStorage.setItem('dispatches', JSON.stringify(dispatches));
+}
+
+function addDispatch(member, scheduledDate, cycleNumber) {
+    const dispatches = getDispatches();
+
+    const participants = getCycleParticipants();
+
+    const participant = participants.find(function(item) {
+        return (
+            item.membershipNumber === member.membershipNumber &&
+            item.cycleNumber === cycleNumber &&
+            item.participationStatus === 'Enrolled'
+        );
+    });
+
+    if (!participant) {
+        return false;
+    }
+
+    if (participant.dispatchEligibility !== 'Current Cycle') {
+        return false;
+    }
+
+    if (!isEligibleForAdvance(member, cycleNumber)) {
+        return false;
+    }
+
+    const outstandingAdvance = getAdvances().some(function(advance) {
+        return (
+            advance.membershipNumber === member.membershipNumber &&
+            Number(advance.outstandingBalance) > 0
+        );
+    });
+
+    if (outstandingAdvance) {
+        return false;
+    }
+
+    const alreadyExists = dispatches.some(function(dispatch) {
+        return (
+            dispatch.membershipNumber === member.membershipNumber &&
+            dispatch.cycleNumber === cycleNumber
+        );
+    });
+
+    if (alreadyExists) {
+        return false;
+    }
+
+    dispatches.push({
+        membershipNumber: member.membershipNumber,
+        memberName: member.fullName,
+        scheduledDate: scheduledDate,
+        cycleNumber: cycleNumber,
+        amount: DISPATCH_AMOUNT,
+        status: 'Upcoming',
+        actualDateReceived: null
+    });
+
+    saveDispatches(dispatches);
+    return true;
+}
+
+function markDispatchAsReceived(membershipNumber, scheduledDate, receivedDate) {
+    const dispatches = getDispatches();
+
+    const dispatch = dispatches.find(function(item) {
+        return (
+            item.membershipNumber === membershipNumber &&
+            item.scheduledDate === scheduledDate
+        );
+    });
+
+    if (!dispatch || dispatch.status !== 'Upcoming') {
+        return false;
+    }
+
+    const member = getRegisteredMembers().find(function(item) {
+        return item.membershipNumber === membershipNumber;
+    });
+
+    if (!member || !isEligibleForAdvance(member, dispatch.cycleNumber)) {
+        return false;
+    }
+
+    const advances = getAdvances();
+
+    const existingOutstandingAdvance = advances.find(function(advance) {
+        return (
+            advance.membershipNumber === membershipNumber &&
+            Number(advance.outstandingBalance) > 0
+        );
+    });
+
+    if (existingOutstandingAdvance) {
+        return false;
+    }
+
+    const memberCredits = JSON.parse(
+        localStorage.getItem('memberCredits')
+    ) || [];
+
+    const availableCredit = memberCredits
+        .filter(function(credit) {
+            return credit.membershipNumber === membershipNumber;
+        })
+        .reduce(function(total, credit) {
+            return total + Math.max(0, Number(credit.amount) || 0);
+        }, 0);
+
+    const grossAllocation = Number(dispatch.grossAllocation) || DISPATCH_AMOUNT;
+
+    const creditApplied = Math.min(availableCredit, grossAllocation);
+
+    const netAdvance = grossAllocation - creditApplied;
+
+    // Consume credits oldest-first.
+    let creditToConsume = creditApplied;
+
+    const updatedCredits = memberCredits.map(function(credit) {
+        if (
+            credit.membershipNumber !== membershipNumber ||
+            creditToConsume <= 0
+        ) {
+            return credit;
+        }
+
+        const creditAmount = Math.max(0, Number(credit.amount) || 0);
+
+        const amountToConsume = Math.min(creditAmount, creditToConsume);
+
+        creditToConsume -= amountToConsume;
+
+        return {
+            ...credit,
+            amount: creditAmount - amountToConsume
+        };
+    }).filter(function(credit) {
+        return Number(credit.amount) > 0;
+    });
+
+    advances.push({
+        membershipNumber: membershipNumber,
+        memberName: dispatch.memberName,
+        cycleNumber: dispatch.cycleNumber ?? null,
+        grossAllocation: grossAllocation,
+        creditApplied: creditApplied,
+        originalAdvance: netAdvance,
+        amountRepaid: 0,
+        outstandingBalance: netAdvance,
+        repaymentStatus: netAdvance === 0
+            ? 'Fully Repaid'
+            : 'Not Started',
+        dateIssued: receivedDate
+    });
+
+    dispatch.grossAllocation = grossAllocation;
+    dispatch.creditApplied = creditApplied;
+    dispatch.amount = netAdvance;
+    dispatch.status = 'Received';
+    dispatch.actualDateReceived = receivedDate;
+
+    saveAdvances(advances);
+    saveDispatches(dispatches);
+
+    localStorage.setItem('memberCredits', JSON.stringify(updatedCredits));
+
+    return true;
+}
+
+function renderDispatches() {
+    const dispatchTable = document.querySelector('#dispatch-list');
+
+    if (!dispatchTable) return;
+
+    const dispatches = getDispatches();
+
+    dispatchTable.innerHTML = '';
+
+    if (dispatches.length === 0) {
+        dispatchTable.innerHTML = `
+            <tr>
+                <td colspan="7">No dispatch records found.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    dispatches.forEach(function(dispatch) {
+        const row = document.createElement('tr');
+
+        row.innerHTML = `
+            <td>${dispatch.membershipNumber}</td>
+            <td></td>
+            <td>${dispatch.scheduledDate}</td>
+            <td>KSh ${Number(dispatch.amount).toLocaleString()}</td>
+            <td>${dispatch.status}</td>
+            <td>${dispatch.actualDateReceived || '--'}</td>
+            <td>
+                ${dispatch.status === 'Upcoming'
+                    ? `<button class="receive-dispatch-button"
+                        data-membership-number="${dispatch.membershipNumber}"
+                        data-scheduled-date="${dispatch.scheduledDate}">
+                        Mark Received
+                    </button>`
+                    : 'Completed'}
+            </td>
+        `;
+
+        row.querySelectorAll('td')[1].textContent = dispatch.memberName;
+
+        dispatchTable.appendChild(row);
+    });
+}
+
+function renderNextDispatch() {
+    const element = document.querySelector('#next-dispatch');
+
+    if (!element) return;
+
+    const upcoming = getDispatches()
+        .filter(function(dispatch) {
+            return dispatch.status === 'Upcoming';
+        })
+        .sort(function(a, b) {
+            return new Date(a.scheduledDate) - new Date(b.scheduledDate);
+        });
+
+    if (upcoming.length === 0) {
+        element.textContent = 'None scheduled';
+        return;
+    }
+
+    element.textContent =
+        `${upcoming[0].memberName} - ${upcoming[0].scheduledDate}`;
+}
+
+function populateDispatchMembers() {
+    const memberSelect = document.querySelector('#dispatch-member');
+
+    if (!memberSelect) return;
+
+    memberSelect.innerHTML = '<option value="">Select a member</option>';
+
+    getRegisteredMembers().forEach(function(member) {
+        const option = document.createElement('option');
+
+        option.value = member.membershipNumber;
+        option.textContent = `${member.fullName} (${member.membershipNumber})`;
+
+        memberSelect.appendChild(option);
+    });
+}
+
+function handleDispatchForm() {
+    const dispatchForm = document.querySelector('#dispatch-form');
+
+    if (!dispatchForm) return;
+
+    dispatchForm.addEventListener('submit', function(event) {
+        event.preventDefault();
+
+        const membershipNumber =
+            document.querySelector('#dispatch-member').value;
+
+        const scheduledDate =
+            document.querySelector('#scheduled-dispatch-date').value;
+
+        const member = getRegisteredMembers().find(function(item) {
+            return item.membershipNumber === membershipNumber;
+        });
+
+        const message = document.querySelector('#dispatch-message');
+
+        if (!member) {
+            message.textContent = 'Please select a valid member.';
+            return;
+        }
+
+        const activeCycle = getActiveCycle();
+
+        if (!activeCycle) {
+            message.textContent = 'There is no active cycle.';
+            return;
+        }
+
+        const participants = getCycleParticipants();
+
+        const participant = participants.find(function(item) {
+            return (
+                item.membershipNumber === membershipNumber &&
+                item.cycleNumber === activeCycle.cycleNumber &&
+                item.participationStatus === 'Enrolled'
+            );
+        });
+
+        if (!participant) {
+            message.textContent =
+                'This member is not enrolled in the active cycle.';
+            return;
+        }
+
+        if (participant.dispatchEligibility !== 'Current Cycle') {
+            message.textContent =
+                'This member is eligible for dispatch in the next cycle.';
+            return;
+        }
+
+        const success = addDispatch(
+            member,
+            scheduledDate,
+            activeCycle.cycleNumber
+        );
+
+        if (success) {
+            message.textContent = 'Dispatch scheduled successfully.';
+            dispatchForm.reset();
+            renderDispatches();
+            renderNextDispatch();
+        } else {
+            message.textContent =
+                'This member already has a dispatch scheduled for this cycle.';
+        }
+    });
+}
+
+function handleDispatchActions() {
+    const dispatchTable = document.querySelector('#dispatch-list');
+
+    if (!dispatchTable) return;
+
+    dispatchTable.addEventListener('click', function(event) {
+        if (!event.target.classList.contains('receive-dispatch-button')) {
+            return;
+        }
+
+        const membershipNumber = event.target.dataset.membershipNumber;
+        const scheduledDate = event.target.dataset.scheduledDate;
+
+        const receivedDate = prompt(
+            'Enter the actual date received (YYYY-MM-DD):'
+        );
+
+        if (!receivedDate) return;
+
+        const success = markDispatchAsReceived(
+            membershipNumber,
+            scheduledDate,
+            receivedDate
+        );
+
+        if (success) {
+            renderDispatches();
+            renderNextDispatch();
+            renderAdvancesSummary();
+            renderAdvancesList();
+            renderFinancialReports();
+            renderGroupReserve();
+        }
+    });
+}
+
+// --------------------------------------------------
+// MEMBER DISPATCH VIEWS
+// --------------------------------------------------
+
+function renderMemberDispatch() {
+    const membershipNumber = getCurrentMembershipNumber();
+
+    const statusElement = document.querySelector('#member-dispatch-status');
+    const dateElement = document.querySelector('#member-dispatch-date');
+
+    if (!statusElement || !dateElement) return;
+
+    if (!membershipNumber) {
+        statusElement.textContent = 'No dispatch record found';
+        dateElement.textContent = '';
+        return;
+    }
+
+    const myDispatches = getDispatches().filter(function(dispatch) {
+        return dispatch.membershipNumber === membershipNumber;
+    });
+
+    if (myDispatches.length === 0) {
+        statusElement.textContent = 'No dispatch record found';
+        dateElement.textContent = '';
+        return;
+    }
+
+    const latestDispatch = myDispatches[myDispatches.length - 1];
+
+    statusElement.textContent = latestDispatch.status;
+
+    if (latestDispatch.status === 'Received') {
+        dateElement.textContent =
+            `Received on: ${latestDispatch.actualDateReceived}`;
+    } else {
+        dateElement.textContent =
+            `Scheduled for: ${latestDispatch.scheduledDate}`;
+    }
+}
+
+function renderMemberDispatchHistory() {
+    const tableBody = document.querySelector('#member-dispatch-list');
+
+    if (!tableBody) return;
+
+    const membershipNumber = getCurrentMembershipNumber();
+
+    tableBody.innerHTML = '';
+
+    if (!membershipNumber) {
+        tableBody.innerHTML = `
+            <tr>
+                <td colspan="4">No dispatch records found.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    const myDispatches = getDispatches().filter(function(dispatch) {
+        return dispatch.membershipNumber === membershipNumber;
+    });
+
+    if (myDispatches.length === 0) {
+        tableBody.innerHTML = `
+            <tr>
+                <td colspan="4">No dispatch records found.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    myDispatches.forEach(function(dispatch) {
+        const row = document.createElement('tr');
+
+        row.innerHTML = `
+            <td>Cycle ${dispatch.cycleNumber}</td>
+            <td>KSh ${Number(dispatch.amount).toLocaleString()}</td>
+            <td>${dispatch.actualDateReceived || '--'}</td>
+            <td>${dispatch.status}</td>
+        `;
+
+        tableBody.appendChild(row);
+    });
+}
+
+// --------------------------------------------------
+// CONTRIBUTIONS - FILTERING, RENDERING, SUMMARY
+// --------------------------------------------------
+
+function populateContributionMonthFilter() {
+    const monthFilter = document.querySelector('#contribution-month');
+
+    if (!monthFilter) return;
+
+    const contributions = getContributions();
+    const today = new Date();
+
+    const currentMonthKey =
+        `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+
+    const months = new Map();
+
+    months.set(
+        currentMonthKey,
+        today.toLocaleString('en', { month: 'long', year: 'numeric' })
+    );
+
+    contributions.forEach(function(contribution) {
+        const key =
+            `${contribution.year}-${String(contribution.monthIndex + 1).padStart(2, '0')}`;
+
+        months.set(key, contribution.month);
+    });
+
+    monthFilter.innerHTML = '';
+
+    [...months.entries()]
+        .sort(function(a, b) { return b[0].localeCompare(a[0]); })
+        .forEach(function(entry) {
+            const option = document.createElement('option');
+
+            option.value = entry[0];
+            option.textContent = entry[1];
+
+            monthFilter.appendChild(option);
+        });
+
+    monthFilter.value = currentMonthKey;
+
+    const allOption = document.createElement('option');
+    allOption.value = 'all';
+    allOption.textContent = 'All months';
+    monthFilter.appendChild(allOption);
+}
+
+function renderContributions() {
+    const monthFilter = document.querySelector('#contribution-month');
+
+    if (!monthFilter || !contributionsTable) return;
+
+    const selectedMonth = monthFilter.value;
+
+    const filteredContributions = getContributions().filter(function(contribution) {
+        const contributionMonth =
+            `${contribution.year}-${String(contribution.monthIndex + 1).padStart(2, '0')}`;
+
+        return selectedMonth === 'all' ||
+            contributionMonth === selectedMonth;
+    });
+
+    contributionsTable.innerHTML = '';
+
+    if (filteredContributions.length === 0) {
+        contributionsTable.innerHTML = `
+            <tr>
+                <td colspan="9">No contribution records for this month.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    filteredContributions.forEach(function(contribution) {
+        const lastPayment = findLastVerifiedPaymentForMonth(
+            contribution.membershipNumber,
+            contribution.year,
+            contribution.monthIndex
+        );
+
+        const row = document.createElement('tr');
+
+        row.innerHTML = `
+            <td>${contribution.membershipNumber}</td>
+            <td></td>
+            <td>${contribution.month}</td>
+            <td>KSh ${Number(contribution.amountDue).toLocaleString()}</td>
+            <td>KSh ${Number(contribution.amountPaid).toLocaleString()}</td>
+            <td>KSh ${Number(contribution.balance).toLocaleString()}</td>
+            <td>${lastPayment ? lastPayment.paymentDate : '—'}</td>
+            <td>${lastPayment ? lastPayment.reference : '—'}</td>
+            <td>${contribution.paymentStatus}</td>
+        `;
+
+        row.querySelectorAll('td')[1].textContent = contribution.memberName;
+
+        contributionsTable.appendChild(row);
+    });
+}
+
+function updateContributionSummary() {
+    const monthFilter = document.querySelector('#contribution-month');
+
+    if (!monthFilter) return;
+
+    const expectedElement = document.querySelector('#expected-contributions');
+    const receivedElement = document.querySelector('#received-contributions');
+    const outstandingElement =
+        document.querySelector('#outstanding-contributions');
+
+    if (!expectedElement || !receivedElement || !outstandingElement) return;
+
+    const selectedMonth = monthFilter.value;
+
+    const filteredContributions = getContributions().filter(function(contribution) {
+        const contributionMonth =
+            `${contribution.year}-${String(contribution.monthIndex + 1).padStart(2, '0')}`;
+
+        return selectedMonth === 'all' ||
+            contributionMonth === selectedMonth;
+    });
+
+    const expected = filteredContributions.reduce(function(total, contribution) {
+        return total + Number(contribution.amountDue || 0);
+    }, 0);
+
+    const received = filteredContributions.reduce(function(total, contribution) {
+        return total + Number(contribution.amountPaid || 0);
+    }, 0);
+
+    const outstanding = filteredContributions.reduce(function(total, contribution) {
+        return total + Number(contribution.balance || 0);
+    }, 0);
+
+    expectedElement.textContent = `KSh ${expected.toLocaleString()}`;
+    receivedElement.textContent = `KSh ${received.toLocaleString()}`;
+    outstandingElement.textContent = `KSh ${outstanding.toLocaleString()}`;
+}
+
+// --------------------------------------------------
+// PENDING PAYMENTS / VERIFICATION
+// --------------------------------------------------
+
+function renderPendingPayments() {
+    const paymentsTable = document.querySelector('#pending-payments-list');
+
+    if (!paymentsTable) return;
+
+    const pendingPayments = getPayments().filter(function(payment) {
+        return payment.status === 'Pending';
+    });
+
+    paymentsTable.innerHTML = '';
+
+    if (pendingPayments.length === 0) {
+        paymentsTable.innerHTML = `
+            <tr>
+                <td colspan="7">No pending payments.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    pendingPayments.forEach(function(payment) {
+        const row = document.createElement('tr');
+
+        row.innerHTML = `
+            <td>${payment.membershipNumber}</td>
+            <td>KSh ${Number(payment.amount).toLocaleString()}</td>
+            <td>${payment.paymentDate}</td>
+            <td>${payment.reference}</td>
+            <td>${payment.method}</td>
+            <td>${payment.status}</td>
+            <td>
+                <button type="button"
+                    class="verify-payment-button"
+                    data-payment-id="${payment.id}">
+                    Verify
+                </button>
+
+                <button type="button"
+                    class="reject-payment-button"
+                    data-payment-id="${payment.id}">
+                    Reject
+                </button>
+            </td>
+        `;
+
+        paymentsTable.appendChild(row);
+    });
+}
+
+function handlePendingPaymentActions() {
+    const pendingPaymentsTable =
+        document.querySelector('#pending-payments-list');
+
+    if (!pendingPaymentsTable) return;
+
     pendingPaymentsTable.addEventListener('click', function(event) {
-
         const paymentId = event.target.dataset.paymentId;
 
         if (!paymentId) return;
 
-        const payments = JSON.parse(localStorage.getItem('payments')) || [];
+        const payments = getPayments();
 
         const payment = payments.find(function(item) {
             return item.id === paymentId;
@@ -1032,7 +1683,7 @@ if (pendingPaymentsTable) {
 
         if (!payment) return;
 
-       if (event.target.classList.contains('verify-payment-button')) {
+        if (event.target.classList.contains('verify-payment-button')) {
             if (payment.status !== 'Pending') return;
 
             payment.status = 'Verified';
@@ -1044,19 +1695,33 @@ if (pendingPaymentsTable) {
             payment.status = 'Rejected';
         }
 
-        localStorage.setItem('payments', JSON.stringify(payments));
+        savePayments(payments);
 
         renderPendingPayments();
         renderMpesaTransactions();
+        renderTransactionSummary();
+        renderContributions();
+        updateContributionSummary();
+        renderAdvancesSummary();
+        renderAdvancesList();
+        renderAdvanceRepayments();
+        renderFinancialReports();
+        renderMeetingFines();
+        renderPaymentReconciliation();
     });
 }
 
+// --------------------------------------------------
+// TRANSACTION HISTORY (leadership)
+// --------------------------------------------------
+
 function renderMpesaTransactions() {
-    const transactionsTable = document.querySelector('#mpesa-transactions-list');
+    const transactionsTable =
+        document.querySelector('#mpesa-transactions-list');
 
     if (!transactionsTable) return;
 
-    const payments = JSON.parse(localStorage.getItem('payments')) || [];
+    const payments = getPayments();
     const members = getRegisteredMembers();
 
     transactionsTable.innerHTML = '';
@@ -1079,69 +1744,158 @@ function renderMpesaTransactions() {
 
         row.innerHTML = `
             <td>${payment.paymentDate}</td>
-            <td>${member ? member.fullName : 'Unknown Member'}</td>
+            <td></td>
             <td>${payment.membershipNumber}</td>
             <td>${payment.reference}</td>
-            <td>KSh ${payment.amount.toLocaleString()}</td>
+            <td>KSh ${Number(payment.amount).toLocaleString()}</td>
             <td>${payment.status}</td>
         `;
+
+        row.querySelectorAll('td')[1].textContent =
+            member ? member.fullName : 'Unknown Member';
 
         transactionsTable.appendChild(row);
     });
 }
 
 function renderTransactionSummary() {
-    const totalElement = document.querySelector('#total-transactions')
-    const verifiedElement = document.querySelector('#verified-payments')
-    const pendingElement = document.querySelector('#pending-verification')
+    const totalElement = document.querySelector('#total-transactions');
+    const verifiedElement = document.querySelector('#verified-payments');
+    const pendingElement = document.querySelector('#pending-verification');
 
-    // Exit if the transaction summary elements don't exist
-    if (!totalElement || !verifiedElement || !pendingElement) {
-        return
-    }
+    if (!totalElement || !verifiedElement || !pendingElement) return;
 
-    const payments = JSON.parse(localStorage.getItem('payments')) || []
+    const payments = getPayments();
 
-    const totalTransactions = payments.length
+    totalElement.textContent = payments.length;
 
-    const verifiedPayments = payments
+    verifiedElement.textContent = `KSh ${payments
         .filter(function(payment) {
-            return payment.status === 'Verified'
+            return payment.status === 'Verified';
         })
         .reduce(function(total, payment) {
-            return total + payment.amount
+            return total + Number(payment.amount);
         }, 0)
+        .toLocaleString()}`;
 
-    const pendingVerification = payments
+    pendingElement.textContent = `KSh ${payments
         .filter(function(payment) {
-            return payment.status === 'Pending'
+            return payment.status === 'Pending';
         })
         .reduce(function(total, payment) {
-            return total + payment.amount
+            return total + Number(payment.amount);
         }, 0)
-
-    totalElement.textContent = totalTransactions
-
-    verifiedElement.textContent =
-        `KSh ${verifiedPayments.toLocaleString()}`
-
-    pendingElement.textContent =
-        `KSh ${pendingVerification.toLocaleString()}`
+        .toLocaleString()}`;
 }
 
+// --------------------------------------------------
+// PAYMENT FORM (works for BOTH member and leadership
+// pages - the leadership page has a member selector)
+// --------------------------------------------------
+
+function handlePaymentForm() {
+    const paymentForm = document.querySelector('#payment-form');
+
+    if (!paymentForm) return;
+
+    paymentForm.addEventListener('submit', function(event) {
+        event.preventDefault();
+
+        const message = document.querySelector('#payment-message');
+
+        // Leadership records on behalf of a selected member;
+        // a member records for themselves.
+        let membershipNumber = null;
+
+        const memberSelect = document.querySelector('#payment-member');
+
+        if (memberSelect) {
+            if (!memberSelect.value) {
+                message.textContent = 'Please select a member.';
+                return;
+            }
+            membershipNumber = memberSelect.value;
+        } else {
+            const currentMember = getCurrentMember();
+            if (!currentMember) {
+                message.textContent =
+                    'You must be logged in to record a payment.';
+                return;
+            }
+            membershipNumber = currentMember.membershipNumber;
+        }
+
+        const payment = {
+            id: uid(),
+            membershipNumber: membershipNumber,
+            amount: Number(document.querySelector('#payment-amount').value),
+            paymentDate: document.querySelector('#payment-date').value,
+            reference: document.querySelector('#payment-reference')
+                .value.trim().toUpperCase(),
+            method: document.querySelector('#payment-method').value,
+            status: 'Pending',
+            recordedAt: new Date().toISOString()
+        };
+
+        const payments = getPayments();
+
+        const referenceExists = payments.some(function(existingPayment) {
+            return existingPayment.reference === payment.reference;
+        });
+
+        if (referenceExists) {
+            message.textContent =
+                'This transaction reference has already been recorded.';
+            return;
+        }
+
+        payments.push(payment);
+
+        savePayments(payments);
+
+        renderPendingPayments();
+        renderMpesaTransactions();
+        renderTransactionSummary();
+        renderMyPayments();
+
+        message.textContent =
+            'Payment recorded and awaiting verification.';
+
+        paymentForm.reset();
+    });
+}
+
+function populatePaymentMembers() {
+    const paymentMember = document.querySelector('#payment-member');
+
+    if (!paymentMember) return;
+
+    paymentMember.innerHTML = '<option value="">Select Member</option>';
+
+    getRegisteredMembers().forEach(function(member) {
+        const option = document.createElement('option');
+
+        option.value = member.membershipNumber;
+        option.textContent =
+            `${member.membershipNumber} - ${member.fullName}`;
+
+        paymentMember.appendChild(option);
+    });
+}
+
+// --------------------------------------------------
+// MEMBER VIEWS (payments, contributions, summary)
+// --------------------------------------------------
 
 function renderMyPayments() {
     const paymentsTable = document.querySelector('#my-payments-list');
 
     if (!paymentsTable) return;
 
-    const payments = JSON.parse(localStorage.getItem('payments')) || [];
+    const membershipNumber = getCurrentMembershipNumber();
 
-    // Temporary member identity for testing
-    const currentMember = 'KVG001';
-
-    const myPayments = payments.filter(function(payment) {
-        return payment.membershipNumber === currentMember;
+    const myPayments = getPayments().filter(function(payment) {
+        return payment.membershipNumber === membershipNumber;
     });
 
     paymentsTable.innerHTML = '';
@@ -1149,7 +1903,7 @@ function renderMyPayments() {
     if (myPayments.length === 0) {
         paymentsTable.innerHTML = `
             <tr>
-                <td colspan="5">You have not recorded any payments yet.</td>
+                <td colspan="6">You have not recorded any payments yet.</td>
             </tr>
         `;
         return;
@@ -1161,36 +1915,36 @@ function renderMyPayments() {
         row.innerHTML = `
             <td>${payment.paymentDate}</td>
             <td>${payment.reference}</td>
-            <td>KSh ${payment.amount.toLocaleString()}</td>
+            <td>KSh ${Number(payment.amount).toLocaleString()}</td>
             <td>${payment.method}</td>
             <td>${payment.status}</td>
+            <td></td>
         `;
+
+        row.querySelectorAll('td')[5].textContent =
+            payment.status === 'Verified'
+                ? formatAllocationBreakdown(payment.id)
+                : '--';
 
         paymentsTable.appendChild(row);
     });
 }
 
-
 function renderMemberContributions() {
-    const contributionsTable = document.querySelector(
-        '#member-contributions-list'
-    );
+    const tableBody = document.querySelector('#member-contributions-list');
 
-    if (!contributionsTable) return;
+    if (!tableBody) return;
 
-    const contributions = getContributions();
+    const membershipNumber = getCurrentMembershipNumber();
 
-    // Temporary member identity for testing
-    const currentMember = 'KVG001';
-
-    const myContributions = contributions.filter(function(contribution) {
-        return contribution.membershipNumber === currentMember;
+    const myContributions = getContributions().filter(function(contribution) {
+        return contribution.membershipNumber === membershipNumber;
     });
 
-    contributionsTable.innerHTML = '';
+    tableBody.innerHTML = '';
 
     if (myContributions.length === 0) {
-        contributionsTable.innerHTML = `
+        tableBody.innerHTML = `
             <tr>
                 <td colspan="7">No contribution records found.</td>
             </tr>
@@ -1211,68 +1965,66 @@ function renderMemberContributions() {
 
         const row = document.createElement('tr');
 
-       row.innerHTML = `
+        row.innerHTML = `
             <td>${contribution.month}</td>
-            <td>KSh ${contribution.amountDue.toLocaleString()}</td>
-            <td>KSh ${contribution.amountPaid.toLocaleString()}</td>
-            <td>KSh ${balance.toLocaleString()}</td>
-            <td>KSh ${(contribution.fines || 0).toLocaleString()}</td>
-            <td>KSh ${(contribution.finesPaid || 0).toLocaleString()}</td>
+            <td>KSh ${Number(contribution.amountDue).toLocaleString()}</td>
+            <td>KSh ${Number(contribution.amountPaid).toLocaleString()}</td>
+            <td>KSh ${Number(balance).toLocaleString()}</td>
+            <td>KSh ${Number(contribution.fines || 0).toLocaleString()}</td>
+            <td>KSh ${Number(contribution.finesPaid || 0).toLocaleString()}</td>
             <td>${status}</td>
         `;
 
-        contributionsTable.appendChild(row);
+        tableBody.appendChild(row);
     });
 }
 
 function renderMemberSummary() {
-
     const summaryElement = document.querySelector('#contributions-made');
 
     if (!summaryElement) return;
-    const currentMember = 'KVG001';
 
-    const contributions = getContributions();
+    const membershipNumber = getCurrentMembershipNumber();
 
-    const myContributions = contributions.filter(function(contribution) {
-        return contribution.membershipNumber === currentMember;
+    const myContributions = getContributions().filter(function(contribution) {
+        return contribution.membershipNumber === membershipNumber;
     });
 
-    // Count contribution months where something has been paid
     const contributionsMade = myContributions.filter(function(contribution) {
         return contribution.amountPaid > 0;
     }).length;
 
-    // Calculate total contributions paid
     const totalContributions = myContributions.reduce(function(total, contribution) {
-        return total + contribution.amountPaid;
+        return total + Number(contribution.amountPaid || 0);
     }, 0);
 
-    // Count contribution months with an outstanding balance
     const missedContributions = myContributions.filter(function(contribution) {
-        return contribution.balance > 0;
+        return Number(contribution.balance) > 0;
     }).length;
 
-    // Calculate available member credit
     const memberCredits = JSON.parse(
         localStorage.getItem('memberCredits')
     ) || [];
 
     const availableCredit = memberCredits
         .filter(function(credit) {
-            return credit.membershipNumber === currentMember;
+            return credit.membershipNumber === membershipNumber;
         })
         .reduce(function(total, credit) {
-            return total + credit.amount;
+            return total + Number(credit.amount || 0);
         }, 0);
 
-        const outstandingFines = myContributions.reduce(function(total, contribution) {
-            return total + (contribution.fines - (contribution.finesPaid || 0));
-        }, 0);
+    const outstandingFines = myContributions.reduce(function(total, contribution) {
+        return total + (Number(contribution.fines || 0) -
+            Number(contribution.finesPaid || 0));
+    }, 0);
 
-        const outstandingContributions = myContributions.reduce(function(total, contribution) {
-            return total + Math.max(0, contribution.amountDue - contribution.amountPaid);
-        }, 0);
+    const outstandingContributions = myContributions.reduce(function(total, contribution) {
+        return total + Math.max(
+            0,
+            Number(contribution.amountDue) - Number(contribution.amountPaid)
+        );
+    }, 0);
 
     document.querySelector('#contributions-made').textContent =
         `${contributionsMade} Payments`;
@@ -1290,34 +2042,34 @@ function renderMemberSummary() {
         `KSh ${outstandingFines.toLocaleString()}`;
 
     document.querySelector('#outstanding-contributions').textContent =
-    `KSh ${outstandingContributions.toLocaleString()}`;
+        `KSh ${outstandingContributions.toLocaleString()}`;
 }
 
+// --------------------------------------------------
+// DASHBOARD CARDS
+// --------------------------------------------------
+
 function renderTotalMembers() {
-    const totalMembersElement = document.querySelector('#total-members')
+    const totalMembersElement = document.querySelector('#total-members');
 
-    // Exit if this element doesn't exist on the current page
-    if (!totalMembersElement) {
-        return
-    }
+    if (!totalMembersElement) return;
 
-    const members = getRegisteredMembers()
-
-    totalMembersElement.textContent = members.length
+    totalMembersElement.textContent = getRegisteredMembers().length;
 }
 
 function renderPendingApplications() {
-    const applicationsElement = document.querySelector('#pending-applications');
+    const applicationsElement =
+        document.querySelector('#pending-applications');
 
     if (!applicationsElement) return;
 
-    const applications = JSON.parse(localStorage.getItem('applications')) || [];
+    const pendingApplications = JSON.parse(
+        localStorage.getItem('applications')
+    ) || [];
 
-    const pendingApplications = applications.filter(function(application) {
+    applicationsElement.textContent = pendingApplications.filter(function(application) {
         return application.status === 'Pending';
-    });
-
-    applicationsElement.textContent = pendingApplications.length;
+    }).length;
 }
 
 function renderMonthlyContributions() {
@@ -1325,18 +2077,25 @@ function renderMonthlyContributions() {
 
     if (!element) return;
 
-    const members = getRegisteredMembers();
-    const monthlyTotal = members.length * MONTHLY_CONTRIBUTION;
+    const monthlyTotal =
+        getRegisteredMembers().length * MONTHLY_CONTRIBUTION;
 
     element.textContent = `KSh ${monthlyTotal.toLocaleString()}`;
 }
+
+// --------------------------------------------------
+// GROUP TRANSACTIONS + RESERVE
+// --------------------------------------------------
 
 function getGroupTransactions() {
     return JSON.parse(localStorage.getItem('groupTransactions')) || [];
 }
 
 function saveGroupTransactions(transactions) {
-    localStorage.setItem('groupTransactions', JSON.stringify(transactions));
+    localStorage.setItem(
+        'groupTransactions',
+        JSON.stringify(transactions)
+    );
 }
 
 function handleGroupTransactionForm() {
@@ -1348,7 +2107,7 @@ function handleGroupTransactionForm() {
         event.preventDefault();
 
         const transaction = {
-            id: crypto.randomUUID(),
+            id: uid(),
             date: document.querySelector('#transaction-date').value,
             description: document.querySelector('#transaction-description').value,
             category: document.querySelector('#transaction-category').value,
@@ -1364,6 +2123,7 @@ function handleGroupTransactionForm() {
 
         renderGroupTransactions();
         renderGroupReserve();
+        renderFinancialReports();
 
         document.querySelector('#transaction-message').textContent =
             'Transaction recorded successfully.';
@@ -1395,12 +2155,14 @@ function renderGroupTransactions() {
 
         row.innerHTML = `
             <td>${transaction.date}</td>
-            <td>${transaction.description}</td>
+            <td></td>
             <td>${transaction.category}</td>
             <td>${transaction.type}</td>
-            <td>KSh ${transaction.amount.toLocaleString()}</td>
+            <td>KSh ${Number(transaction.amount).toLocaleString()}</td>
             <td>${transaction.recordedBy}</td>
         `;
+
+        row.querySelectorAll('td')[1].textContent = transaction.description;
 
         tableBody.appendChild(row);
     });
@@ -1417,6 +2179,10 @@ function calculateGroupReserve() {
 
     const finesCollected = contributions.reduce(function(total, contribution) {
         return total + Number(contribution.finesPaid || 0);
+    }, 0);
+
+    const meetingFinesCollected = getMeetingFines().reduce(function(total, fine) {
+        return total + Number(fine.amountPaid || 0);
     }, 0);
 
     const dispatchesPaid = dispatches
@@ -1443,9 +2209,7 @@ function calculateGroupReserve() {
             return total + Number(transaction.amount || 0);
         }, 0);
 
-        
-
-    return contributionsCollected + finesCollected +
+    return contributionsCollected + finesCollected + meetingFinesCollected +
         otherIncome - dispatchesPaid - otherExpenses;
 }
 
@@ -1454,119 +2218,142 @@ function renderGroupReserve() {
 
     if (!reserveElement) return;
 
-    const reserve = calculateGroupReserve();
-
-    reserveElement.textContent = `KSh ${reserve.toLocaleString()}`;
+    reserveElement.textContent =
+        `KSh ${calculateGroupReserve().toLocaleString()}`;
 }
 
-function getAdvances() {
-    return JSON.parse(
-        localStorage.getItem('advances')
-    ) || [];
-}
+// --------------------------------------------------
+// FINANCIAL REPORTS
+// --------------------------------------------------
 
-function saveAdvances(advances) {
-    localStorage.setItem(
-        'advances',
-        JSON.stringify(advances)
+function renderFinancialReports() {
+    const contributionsCollectedElement = document.querySelector(
+        '#report-contributions-collected'
     );
-}
+    const advancesIssuedElement = document.querySelector(
+        '#report-advances-issued'
+    );
+    const repaymentsElement = document.querySelector(
+        '#report-advance-repayments'
+    );
+    const outstandingAdvancesElement = document.querySelector(
+        '#report-outstanding-advances'
+    );
+    const finesCollectedElement = document.querySelector(
+        '#report-fines-collected'
+    );
+    const outstandingFinesElement = document.querySelector(
+        '#report-outstanding-fines'
+    );
+    const reserveElement = document.querySelector('#report-group-reserve');
 
-function addAdvance(member, cycleNumber) {
-    const advances = getAdvances();
+    if (!contributionsCollectedElement) return;
 
-    // Check whether the member has an unpaid advance.
-    const outstandingAdvance = advances.find(function(advance) {
-        return (
-            advance.membershipNumber === member.membershipNumber &&
-            Number(advance.outstandingBalance) > 0
+    const contributions = getContributions();
+
+    const contributionsCollected = contributions.reduce(function(total, c) {
+        return total + Number(c.amountPaid || 0);
+    }, 0);
+
+    const lateFinesCollected = contributions.reduce(function(total, c) {
+        return total + Number(c.finesPaid || 0);
+    }, 0);
+
+    const lateFinesCharged = contributions.reduce(function(total, c) {
+        return total + Number(c.fines || 0);
+    }, 0);
+
+    const outstandingLateFines = contributions.reduce(function(total, c) {
+        return total + Math.max(
+            0,
+            Number(c.fines || 0) - Number(c.finesPaid || 0)
         );
-    });
+    }, 0);
 
-    if (outstandingAdvance) {
-        return false;
-    }
+    const meetingFines = getMeetingFines();
 
-    // Create the new advance.
-    const newAdvance = {
-        membershipNumber: member.membershipNumber,
-        memberName: member.fullName,
-        cycleNumber: cycleNumber,
-        originalAdvance: 80000,
-        amountRepaid: 0,
-        outstandingBalance: 80000,
-        repaymentStatus: 'Not Started'
-    };
+    const meetingFinesCollected = meetingFines.reduce(function(total, fine) {
+        return total + Number(fine.amountPaid || 0);
+    }, 0);
 
-    advances.push(newAdvance);
+    const outstandingMeetingFines = meetingFines.reduce(function(total, fine) {
+        return total + Math.max(
+            0,
+            Number(fine.amount || 0) - Number(fine.amountPaid || 0)
+        );
+    }, 0);
 
-    saveAdvances(advances);
+    const stats = getAdvanceStats();
 
-    return true;
+    contributionsCollectedElement.textContent =
+        `KSh ${contributionsCollected.toLocaleString()}`;
+
+    advancesIssuedElement.textContent =
+        `KSh ${stats.issued.toLocaleString()}`;
+
+    repaymentsElement.textContent =
+        `KSh ${stats.repaid.toLocaleString()}`;
+
+    outstandingAdvancesElement.textContent =
+        `KSh ${stats.outstanding.toLocaleString()}`;
+
+    finesCollectedElement.textContent =
+        `KSh ${(lateFinesCollected + meetingFinesCollected).toLocaleString()}`;
+
+    outstandingFinesElement.textContent =
+        `KSh ${(outstandingLateFines + outstandingMeetingFines).toLocaleString()}`;
+
+    reserveElement.textContent =
+        `KSh ${calculateGroupReserve().toLocaleString()}`;
 }
+
+// --------------------------------------------------
+// CYCLES
+// --------------------------------------------------
 
 function getCycles() {
-    return JSON.parse(
-        localStorage.getItem('cycles')
-    ) || [];
+    return JSON.parse(localStorage.getItem('cycles')) || [];
 }
 
 function getActiveCycle() {
-    const cycles = getCycles();
-
-    
-
-    return cycles.find(function(cycle) {
+    return getCycles().find(function(cycle) {
         return cycle.status === 'Active';
     }) || null;
 }
 
 function saveCycles(cycles) {
-    localStorage.setItem(
-        'cycles',
-        JSON.stringify(cycles)
-    );
+    localStorage.setItem('cycles', JSON.stringify(cycles));
 }
 
 function createCycle(durationMonths) {
     const cycles = getCycles();
 
-    const activeCycle = cycles.find(function(cycle) {
-        return cycle.status === 'Active';
-    });
-
-    if (activeCycle) {
+    if (cycles.some(function(cycle) { return cycle.status === 'Active'; })) {
         return false;
     }
 
-    const allowedDurations = [2, 3, 4];
-
-    if (!allowedDurations.includes(durationMonths)) {
+    if (![2, 3, 4].includes(durationMonths)) {
         return false;
     }
 
-    const newCycle = {
+    cycles.push({
         cycleNumber: cycles.length + 1,
         startDate: new Date().toISOString().split('T')[0],
         durationMonths: durationMonths,
         status: 'Active'
-    };
-
-    cycles.push(newCycle);
+    });
 
     saveCycles(cycles);
 
-    return newCycle;
+    return cycles[cycles.length - 1];
 }
 
 function completeCycle(cycleNumber) {
     const cycles = getCycles();
 
     const activeCycle = cycles.find(function(cycle) {
-        return (
-            cycle.cycleNumber === cycleNumber &&
-            cycle.status === 'Active'
-        );
+        return cycle.cycleNumber === cycleNumber &&
+            cycle.status === 'Active';
     });
 
     if (!activeCycle) {
@@ -1577,12 +2364,10 @@ function completeCycle(cycleNumber) {
         return dispatch.cycleNumber === cycleNumber;
     });
 
-    // Do not complete a cycle that has no dispatches.
     if (cycleDispatches.length === 0) {
         return false;
     }
 
-    // Every dispatch must have been received.
     const hasPendingDispatch = cycleDispatches.some(function(dispatch) {
         return dispatch.status !== 'Received';
     });
@@ -1600,29 +2385,26 @@ function completeCycle(cycleNumber) {
 }
 
 function getCycleParticipants() {
-    return JSON.parse(
-        localStorage.getItem('cycleParticipants')
-    ) || [];
+    return JSON.parse(localStorage.getItem('cycleParticipants')) || [];
 }
 
 function saveCycleParticipants(participants) {
-    localStorage.setItem(
-        'cycleParticipants',
-        JSON.stringify(participants)
-    );
+    localStorage.setItem('cycleParticipants', JSON.stringify(participants));
 }
 
 function enrollMemberInCycle(member, cycleNumber, priorityCategory) {
+    if (!member || !isEligibleForAdvance(member, cycleNumber)) {
+        return false;
+    }
 
-    const cycles = getCycles();
-
-    const cycle = cycles.find(function(cycle) {
+    const cycle = getCycles().find(function(cycle) {
         return cycle.cycleNumber === cycleNumber;
     });
 
     if (!cycle || cycle.status !== 'Active') {
         return false;
     }
+
     const joinedDuringCycle =
         new Date(member.dateJoined) >= new Date(cycle.startDate);
 
@@ -1630,13 +2412,7 @@ function enrollMemberInCycle(member, cycleNumber, priorityCategory) {
         ? 'Next Cycle'
         : 'Current Cycle';
 
-    if (!member || !isEligibleForAdvance(member, cycleNumber)) {
-        return false;
-    }
-
-    const advances = getAdvances();
-
-    const outstandingAdvance = advances.find(function(advance) {
+    const outstandingAdvance = getAdvances().find(function(advance) {
         return (
             advance.membershipNumber === member.membershipNumber &&
             Number(advance.outstandingBalance) > 0
@@ -1660,77 +2436,260 @@ function enrollMemberInCycle(member, cycleNumber, priorityCategory) {
         return false;
     }
 
-    const newParticipant = {
-    membershipNumber: member.membershipNumber,
-    memberName: member.fullName,
-    cycleNumber: cycleNumber,
-    priorityCategory: priorityCategory,
-    participationStatus: 'Enrolled',
-    dispatchEligibility: dispatchEligibility,
-    dispatchStatus: 'Pending',
-    dateJoined: new Date().toISOString().split('T')[0]
-};
-
-    participants.push(newParticipant);
+    participants.push({
+        membershipNumber: member.membershipNumber,
+        memberName: member.fullName,
+        cycleNumber: cycleNumber,
+        priorityCategory: priorityCategory,
+        participationStatus: 'Enrolled',
+        dispatchEligibility: dispatchEligibility,
+        dispatchStatus: 'Pending',
+        dateJoined: new Date().toISOString().split('T')[0]
+    });
 
     saveCycleParticipants(participants);
 
     return true;
 }
 
+// --------------------------------------------------
+// ANNOUNCEMENTS (rendering for both dashboards)
+// --------------------------------------------------
 
+function renderAnnouncements(selector) {
+    const container = document.querySelector(selector);
 
-const paymentForm = document.querySelector('#payment-form');
+    if (!container) return;
 
-if (paymentForm) {
-    paymentForm.addEventListener('submit', function(event) {
-        event.preventDefault();
+    const announcements = JSON.parse(
+        localStorage.getItem('announcements')
+    ) || [];
 
-        // Temporary logged-in member for testing
-        const currentMember = 'KVG001';
+    container.innerHTML = '';
 
-        const payment = {
-            id: crypto.randomUUID(),
-            membershipNumber: currentMember,
-            amount: Number(document.querySelector('#payment-amount').value),
-            paymentDate: document.querySelector('#payment-date').value,
-            reference: document.querySelector('#payment-reference').value.trim().toUpperCase(),
-            method: document.querySelector('#payment-method').value,
-            status: 'Pending',
-            recordedAt: new Date().toISOString()
-        };
+    if (announcements.length === 0) {
+        container.innerHTML = '<p>No announcements yet.</p>';
+        return;
+    }
 
-        const payments = JSON.parse(localStorage.getItem('payments')) || [];
-        renderMyPayments()
+    announcements.slice().reverse().forEach(function(announcement) {
+        const card = document.createElement('div');
 
-        const referenceExists = payments.some(function(existingPayment) {
-            return existingPayment.reference === payment.reference;
-        });
+        card.classList.add('announcement');
 
-        const message = document.querySelector('#payment-message');
+        const title = document.createElement('h4');
+        title.textContent = announcement.title;
 
-        if (referenceExists) {
-            message.textContent = 'This transaction reference has already been recorded.';
-            return;
-        }
+        const body = document.createElement('p');
+        body.textContent = announcement.message;
 
-        payments.push(payment);
+        const meta = document.createElement('small');
+        meta.textContent =
+            `Posted: ${new Date(announcement.date).toLocaleDateString()}`;
 
-        localStorage.setItem('payments', JSON.stringify(payments));
+        card.appendChild(title);
+        card.appendChild(body);
+        card.appendChild(meta);
 
-        if (typeof renderPendingPayments === 'function') {
-            renderPendingPayments();
-        }
-
-        if (typeof renderMpesaTransactions === 'function') {
-            renderMpesaTransactions();
-        }
-
-        message.textContent = 'Payment recorded and awaiting verification.';
-
-        paymentForm.reset();
+        container.appendChild(card);
     });
 }
+
+// --------------------------------------------------
+// MEMBER LEDGER (transaction history + account summary)
+// --------------------------------------------------
+
+function buildMemberLedger(membershipNumber) {
+    const rows = [];
+
+    // Credits: verified payments.
+    getPayments()
+        .filter(function(payment) {
+            return payment.membershipNumber === membershipNumber &&
+                payment.status === 'Verified';
+        })
+        .forEach(function(payment) {
+            rows.push({
+                date: payment.paymentDate,
+                description: `Payment received via ${payment.method} (${payment.reference})`,
+                type: 'Payment',
+                amount: Number(payment.amount),
+                debit: 0,
+                credit: Number(payment.amount)
+            });
+        });
+
+    // Debits: late payment fines charged.
+    getContributions()
+        .filter(function(contribution) {
+            return contribution.membershipNumber === membershipNumber &&
+                Number(contribution.fines) > 0;
+        })
+        .forEach(function(contribution) {
+            rows.push({
+                date: `${contribution.year}-${String(contribution.monthIndex + 1).padStart(2, '0')}-0${PAYMENT_DEADLINE + 1}`,
+                description: `Late payment fine - ${contribution.month}`,
+                type: 'Fine',
+                amount: Number(contribution.fines),
+                debit: Number(contribution.fines),
+                credit: 0
+            });
+        });
+
+    // Debits: meeting fines charged.
+    getMeetingFines()
+        .filter(function(fine) {
+            return fine.membershipNumber === membershipNumber;
+        })
+        .forEach(function(fine) {
+            rows.push({
+                date: fine.date,
+                description: `Meeting fine - ${fine.reason}`,
+                type: 'Fine',
+                amount: Number(fine.amount),
+                debit: Number(fine.amount),
+                credit: 0
+            });
+        });
+
+    // Debits: dispatch advances received.
+    getDispatches()
+        .filter(function(dispatch) {
+            return dispatch.membershipNumber === membershipNumber &&
+                dispatch.status === 'Received';
+        })
+        .forEach(function(dispatch) {
+            rows.push({
+                date: dispatch.actualDateReceived,
+                description: `Dispatch advance (Cycle ${dispatch.cycleNumber})`,
+                type: 'Advance',
+                amount: Number(dispatch.amount),
+                debit: Number(dispatch.amount),
+                credit: 0
+            });
+        });
+
+    rows.sort(function(a, b) {
+        return new Date(a.date) - new Date(b.date);
+    });
+
+    return rows;
+}
+
+function renderMemberLedger() {
+    const tableBody = document.querySelector('#member-ledger-list');
+
+    if (!tableBody) return;
+
+    const membershipNumber = getCurrentMembershipNumber();
+
+    if (!membershipNumber) {
+        tableBody.innerHTML = `
+            <tr>
+                <td colspan="6">No transaction records found.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    const startDateValue = document.querySelector('#start-date')?.value;
+    const endDateValue = document.querySelector('#end-date')?.value;
+
+    let rows = buildMemberLedger(membershipNumber);
+
+    if (startDateValue) {
+        rows = rows.filter(function(row) {
+            return new Date(row.date) >= new Date(startDateValue);
+        });
+    }
+
+    if (endDateValue) {
+        rows = rows.filter(function(row) {
+            return new Date(row.date) <= new Date(endDateValue + 'T23:59:59');
+        });
+    }
+
+    tableBody.innerHTML = '';
+
+    if (rows.length === 0) {
+        tableBody.innerHTML = `
+            <tr>
+                <td colspan="6">No transactions in this period.</td>
+            </tr>
+        `;
+    } else {
+        rows.forEach(function(row) {
+            const tr = document.createElement('tr');
+
+            tr.innerHTML = `
+                <td>${row.date}</td>
+                <td></td>
+                <td>${row.type}</td>
+                <td>KSh ${Number(row.amount).toLocaleString()}</td>
+                <td>${row.debit ? `KSh ${Number(row.debit).toLocaleString()}` : '--'}</td>
+                <td>${row.credit ? `KSh ${Number(row.credit).toLocaleString()}` : '--'}</td>
+            `;
+
+            tr.querySelectorAll('td')[1].textContent = row.description;
+
+            tableBody.appendChild(tr);
+        });
+    }
+
+    // Account summary for the filtered period.
+    const totalDebits = rows.reduce(function(total, row) {
+        return total + row.debit;
+    }, 0);
+
+    const totalCredits = rows.reduce(function(total, row) {
+        return total + row.credit;
+    }, 0);
+
+    const debitsElement = document.querySelector('#summary-total-debits');
+    const creditsElement = document.querySelector('#summary-total-credits');
+    const balanceElement = document.querySelector('#summary-outstanding-balance');
+
+    if (debitsElement) {
+        debitsElement.textContent = `KSh ${totalDebits.toLocaleString()}`;
+    }
+
+    if (creditsElement) {
+        creditsElement.textContent = `KSh ${totalCredits.toLocaleString()}`;
+    }
+
+    if (balanceElement) {
+        balanceElement.textContent =
+            `KSh ${Math.max(0, totalDebits - totalCredits).toLocaleString()}`;
+    }
+}
+
+function handleLedgerFilter() {
+    const startInput = document.querySelector('#start-date');
+    const endInput = document.querySelector('#end-date');
+
+    if (!startInput || !endInput) return;
+
+    function onChange() {
+        renderMemberLedger();
+    }
+
+    startInput.addEventListener('change', onChange);
+    endInput.addEventListener('change', onChange);
+}
+
+function handlePrintStatement() {
+    const button = document.querySelector('#print-statement');
+
+    if (!button) return;
+
+    button.addEventListener('click', function() {
+        window.print();
+    });
+}
+
+// --------------------------------------------------
+// MONTH FILTER EVENT
+// --------------------------------------------------
 
 const monthFilter = document.querySelector('#contribution-month');
 
@@ -1741,16 +2700,187 @@ if (monthFilter) {
     });
 }
 
+// --------------------------------------------------
+// PAYMENT RECONCILIATION (leadership)
+// Identity that must always hold:
+//   Total Verified = Contributions + Late Fines + Advance Repayments
+//                    + Meeting Fines + Member Credits + Unaccounted
+// --------------------------------------------------
+
+function renderPaymentReconciliation() {
+    const tableBody = document.querySelector('#reconciliation-list');
+
+    if (!tableBody) return;
+
+    const members = getRegisteredMembers();
+
+    const verifiedPayments = getPayments().filter(function(payment) {
+        return payment.status === 'Verified';
+    });
+
+    const allocationRecords = getPaymentAllocations();
+
+    const totals = {
+        verified: 0,
+        contributions: 0,
+        lateFines: 0,
+        advances: 0,
+        meetingFines: 0,
+        credits: 0,
+        unaccounted: 0
+    };
+
+    tableBody.innerHTML = '';
+
+    if (verifiedPayments.length === 0) {
+        tableBody.innerHTML = `
+            <tr>
+                <td colspan="6">No verified payments yet.</td>
+            </tr>
+        `;
+    }
+
+    verifiedPayments.forEach(function(payment) {
+        const record = allocationRecords.find(function(item) {
+            return item.paymentId === payment.id;
+        });
+
+        const allocated = record
+            ? record.allocations.reduce(function(sum, allocation) {
+                return sum + Number(allocation.amount);
+            }, 0)
+            : 0;
+
+        const unaccounted = Number(payment.amount) - allocated;
+
+        totals.verified += Number(payment.amount);
+        totals.unaccounted += unaccounted;
+
+        if (record) {
+            record.allocations.forEach(function(allocation) {
+                const amount = Number(allocation.amount);
+
+                if (allocation.type === 'Contribution') {
+                    totals.contributions += amount;
+                } else if (allocation.type === 'Fine') {
+                    totals.lateFines += amount;
+                } else if (allocation.type === 'Advance Repayment') {
+                    totals.advances += amount;
+                } else if (allocation.type === 'Meeting Fine') {
+                    totals.meetingFines += amount;
+                } else if (allocation.type === 'Member Credit') {
+                    totals.credits += amount;
+                }
+            });
+        }
+
+        const member = members.find(function(item) {
+            return item.membershipNumber === payment.membershipNumber;
+        });
+
+        const row = document.createElement('tr');
+
+        row.innerHTML = `
+            <td>${payment.paymentDate}</td>
+            <td></td>
+            <td>${payment.reference}</td>
+            <td>KSh ${Number(payment.amount).toLocaleString()}</td>
+            <td></td>
+            <td>${unaccounted > 0
+                ? `KSh ${unaccounted.toLocaleString()}`
+                : '--'}</td>
+        `;
+
+        row.querySelectorAll('td')[1].textContent =
+            member ? member.fullName : 'Unknown Member';
+
+        row.querySelectorAll('td')[4].textContent =
+            formatAllocationBreakdown(payment.id);
+
+        tableBody.appendChild(row);
+    });
+
+    // Summary cards.
+    const setText = function(selector, value) {
+        const element = document.querySelector(selector);
+        if (element) {
+            element.textContent = `KSh ${value.toLocaleString()}`;
+        }
+    };
+
+    setText('#recon-total-verified', totals.verified);
+    setText('#recon-to-contributions', totals.contributions);
+    setText('#recon-to-late-fines', totals.lateFines);
+    setText('#recon-to-advances', totals.advances);
+    setText('#recon-to-meeting-fines', totals.meetingFines);
+    setText('#recon-to-credits', totals.credits);
+    setText('#recon-unaccounted', totals.unaccounted);
+}
+
+// --------------------------------------------------
+// INITIALISATION
+// --------------------------------------------------
+
+// Create this month's contribution records for all members.
 const today = new Date();
 
-const currentMonthContributions = createMonthlyRecords(
-    today.getFullYear(),
-    today.getMonth()
+saveContributions(
+    createMonthlyRecords(today.getFullYear(), today.getMonth())
 );
 
-saveContributions(currentMonthContributions);
+// Apply any fines that have accrued since the last visit.
+updateContributionFines();
 
-console.log(
-    JSON.parse(localStorage.getItem('contributions'))
-);
+// Then render everything.
+populateContributionMonthFilter();
+renderContributions();
+updateContributionSummary();
 
+populatePaymentMembers();
+populateFineMembers();
+handlePaymentForm();
+
+renderMpesaTransactions();
+renderTransactionSummary();
+renderPendingPayments();
+handlePendingPaymentActions();
+
+renderMyPayments();
+renderMemberContributions();
+renderMemberSummary();
+
+renderMemberDispatch();
+renderMemberDispatchHistory();
+
+renderMemberMeetingFines();
+handleMeetingFineForm();
+renderMeetingFines();
+handleMeetingFineActions();
+
+renderDispatches();
+handleDispatchForm();
+handleDispatchActions();
+renderNextDispatch();
+populateDispatchMembers();
+
+renderAdvancesSummary();
+renderAdvancesList();
+renderAdvanceRepayments();
+
+renderTotalMembers();
+renderPendingApplications();
+renderMonthlyContributions();
+
+handleGroupTransactionForm();
+renderGroupTransactions();
+
+renderGroupReserve();
+renderFinancialReports();
+renderPaymentReconciliation();
+
+renderMemberLedger();
+handleLedgerFilter();
+handlePrintStatement();
+
+renderAnnouncements('#announcements-list');
+renderAnnouncements('#announcements-list-leadership');

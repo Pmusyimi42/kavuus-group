@@ -3,19 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Members</title>
+    <title>Kavuus Group | Member Dashboard</title>
     <link rel="stylesheet" href="../css/style.css">
+<base target="_blank">
 </head>
 <body>
    <header>
         <h1>Kavuus Group</h1>
         <nav>
             <ul>
-                <li></li>
-                <li></li>
-                <li></li>
+                <li><a href="#contribution-history">My Contributions</a></li>
+                <li><a href="#record-payment">Record Payment</a></li>
+                <li><a href="#my-payment-history">Payments</a></li>
                 <li><a href="#statements">My Statements</a></li>
-                <li><a id="logout-button">Logout</a></li>
+                <li><a href="../index.html" id="logout-button">Logout</a></li>
             </ul>
         </nav>
    </header>
@@ -23,20 +24,14 @@
    <main>
     <h2>Member Dashboard</h2>
     <div>
-        <h3>Welcome back, Patrick!</h3>
+        <h3>Welcome back, <span id="welcome-member-name">Member</span>!</h3>
         <p>Here's an overview of your Kavuus Group membership.</p>
     </div>
-    
+
 <section class="member-profile">
     <h3>My Profile</h3>
 
     <div id="profile-details">
-        <p><strong>Full Name:</strong> Patrick Kisyula</p>
-        <p><strong>Membership Number:</strong> KVG001</p>
-        <p><strong>Membership Status:</strong> Active</p>
-        <p><strong>Joining Date:</strong> January 2026</p>
-        <p><strong>Phone Number:</strong> Not provided</p>
-        <p><strong>Email:</strong> Not provided</p>
     </div>
 
     <button type="button" id="edit-profile-button" class="cta-button">
@@ -102,7 +97,7 @@
         </div>
     </div>
 
-    
+
 <section id="contribution-history">
     <h3>Contribution History</h3>
 
@@ -174,6 +169,7 @@
                     <th>Amount</th>
                     <th>Payment Method</th>
                     <th>Status</th>
+                    <th>Applied To</th>
                 </tr>
             </thead>
 
@@ -225,6 +221,7 @@
             <p id="total-outstanding">KSh 0</p>
         </div>
     </section>
+
     <section id="transaction-history">
         <h3>Transaction History</h3>
         <table class="contribution-table">
@@ -238,56 +235,26 @@
                     <th>Credit</th>
                 </tr>
             </thead>
-            <tbody>
-                <tr>
-                    <td>05/01/2026</td>
-                    <td>Monthly contribution</td>
-                    <td>Contribution</td>
-                    <td>2000</td>
-                    <td>--</td>
-                    <td>2,000</td>
-                </tr>
-                 <tr>
-                    <td>05/02/2026</td>
-                    <td>Monthly contribution</td>
-                    <td>Contribution</td>
-                    <td>2000</td>
-                    <td>--</td>
-                    <td>2,000</td>
-                </tr>
-                 <tr>
-                    <td>05/04/2026</td>
-                    <td>Dispatch Advance</td>
-                    <td>Advance</td>
-                    <td>80,000</td>
-                    <td>80,000</td>
-                    <td>--</td>
-                </tr>
-                 <tr>
-                    <td>11/05/2026</td>
-                    <td>Late payment fine</td>
-                    <td>Fine</td>
-                    <td>100</td>
-                    <td>100</td>
-                    <td>--</td>
-                </tr>
+            <tbody id="member-ledger-list">
             </tbody>
         </table>
-        <div statement-summary>
+
+        <div id="statement-summary">
             <h3>Account Summary</h3>
             <div class="statement-summary">
                 <h4>Total Debits</h4>
-                <p>Ksh 80,500</p>
+                <p id="summary-total-debits">KSh 0</p>
             </div>
              <div class="statement-summary">
                 <h4>Total Credits</h4>
-                <p>Ksh 20,000</p>
+                <p id="summary-total-credits">KSh 0</p>
             </div>
               <div class="statement-summary">
                 <h4>Outstanding Balance</h4>
-                <p>Ksh 60,500</p>
+                <p id="summary-outstanding-balance">KSh 0</p>
             </div>
         </div>
+
         <div class="statement-filter">
             <label for="start-date">From:</label>
             <input type="date" id="start-date">
@@ -299,7 +266,8 @@
             Print Statement
         </button>
     </section>
-    <section>
+
+    <section id="dispatch-history">
         <h3>Dispatch History</h3>
         <table class="contribution-table">
             <thead>
@@ -310,29 +278,14 @@
                     <th>Status</th>
                 </tr>
             </thead>
-            <tbody>
-                <tr>
-                    <td>Cycle 1</td>
-                    <td>KSh 80,000</td>
-                    <td>05/04/2026</td>
-                    <td>Received</td> 
-                </tr>
-                <tr>
-                    <td>Cycle 2</td>
-                    <td>KSh 80,000</td>
-                    <td>--</td>
-                    <td>Pending</td> 
-                </tr>
+            <tbody id="member-dispatch-list">
             </tbody>
         </table>
     </section>
+
     <section id="announcements">
         <h3>Group Announcements</h3>
-        <div class="announcement">
-            <h4>Monthly Contributions</h4>
-            <p>Members are reminded to submit their monthly contributions on time.</p>
-            <small>Posted: 01/03/2026</small>
-        </div>
+        <div id="announcements-list"></div>
     </section>
    </main>
 

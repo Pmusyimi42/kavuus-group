@@ -5,8 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kavuus Group | Leadership Dashboard</title>
     <link rel="stylesheet" href="../css/style.css">
-      <script src="../js/contributions.js" defer></script>
+    <script src="../js/contributions.js" defer></script>
     <script src="../js/script.js" defer></script>
+<base target="_blank">
 </head>
 <body>
     <header>
@@ -18,37 +19,37 @@
                 <li><a href="#members">Members</a></li>
                 <li><a href="#contributions">Contributions</a></li>
                 <li><a href="#announcements">Announcements</a></li>
-                <li><a href="../index.html">Logout</a></li> 
+                <li><a href="../index.html" id="logout-button">Logout</a></li>
             </ul>
         </nav>
     </header>
     <main>
         <h2>Leadership Dashboard</h2>
         <div class="welcome-section">
-            <h3>Welcome, Patrick!</h3>
+            <h3>Welcome, <span id="welcome-name">Leader</span>!</h3>
             <p>Here's an overview of Kavuus Group operations.</p>
         </div>
 
         <div class="dashboard-cards">
             <div class="dashboard-card">
                 <h3>Total Members</h3>
-                <p id="total-members">11</p>
+                <p id="total-members">0</p>
             </div>
             <div class="dashboard-card">
                 <h3>Pending Applications</h3>
-                <p id="pending-applications">3</p>
+                <p id="pending-applications">0</p>
             </div>
              <div class="dashboard-card">
                 <h3>Monthly Contributions</h3>
-                <p id="monthly-contributions">KSh 22,000</p>
+                <p id="monthly-contributions">KSh 0</p>
             </div>
              <div class="dashboard-card">
                 <h3>Group Reserve</h3>
-                <p id="group-reserve">KSh 8000</p>
+                <p id="group-reserve">KSh 0</p>
             </div>
              <div class="dashboard-card">
                 <h3>Next Dispatch</h3>
-                <p >Upcoming</p>
+                <p id="next-dispatch">None scheduled</p>
             </div>
 
         </div>
@@ -126,46 +127,16 @@
                     </tr>
                 </thead>
                 <tbody id="applications-list">
-                    <!-- <tr>
-                        <td>Jane Wanjiku</td>
-                        <td>********</td>
-                        <td>Patrick Kisyula</td>
-                        <td>10/11/2026</td>
-                        <td>Pending</td>
-                        <td>
-                            <button type="button">Review</button>
-                        </td>
-                    </tr>
-                     <tr>
-                        <td>David Kiptoo</td>
-                        <td>********</td>
-                        <td>Patrick Kisyula</td>
-                        <td>10/11/2026</td>
-                        <td>Pending</td>
-                        <td>
-                            <button type="button">Review</button>
-                        </td>
-                    </tr>
-                     <tr>
-                        <td>Mary Njeri</td>
-                        <td>********</td>
-                        <td>Fredrick Kioko</td>
-                        <td>10/11/2026</td>
-                        <td>Approved</td>
-                        <td>
-                            <button type="button">Review</button>
-                        </td>
-                    </tr> -->
                 </tbody>
             </table>
             <div id="application-review" hidden>
                 <h3>Review Membership Application</h3>
                 <div class="member-profile">
-                    <p><strong>Applicant Name:</strong> <span id="review-name">Jane Wanjiku</span></p>
+                    <p><strong>Applicant Name:</strong> <span id="review-name">-</span></p>
                     <p><strong>Phone Number:</strong> <span id="review-phone">-</span></p>
                     <p><strong>Email:</strong> <span id="review-email">-</span></p>
-                    <p><strong>ID Number:</strong> <span id="review-id">12345678</span></p>
-                    <p><strong>Supported By:</strong> <span id="review-supporter">Patrick Kisyula</span></p>
+                    <p><strong>ID Number:</strong> <span id="review-id">-</span></p>
+                    <p><strong>Supported By:</strong> <span id="review-supporter">-</span></p>
                     <p><strong>Application Date:</strong> <span id="review-date">-</span></p>
                     <p><strong>Status:</strong> <span id="review-status">Pending</span></p>
                 </div>
@@ -215,39 +186,6 @@
                     </tr>
                 </thead>
                 <tbody id="members-list">
-                    <!-- <tr>
-                        <td>KVG001</td>
-                        <td>Patrick Kisyula</td>
-                        <td>01/01/2026</td>
-                        <td>KSh 8,000</td>
-                        <td>Active</td>
-                        <td>
-                            <button type="button">View</button>
-                            <button type="button">Edit</button>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>KVG002</td>
-                        <td>Jane Wanjiku</td>
-                        <td>01/01/2026</td>
-                        <td>KSh 8,000</td>
-                        <td>Active</td>
-                        <td>
-                            <button type="button">View</button>
-                            <button type="button">Edit</button>
-                        </td>
-                    </tr>
-                      <tr>
-                        <td>KVG003</td>
-                        <td>David Kiptoo</td>
-                        <td>01/02/2026</td>
-                        <td>KSh 6,000</td>
-                        <td>Active</td>
-                        <td>
-                            <button type="button">View</button>
-                            <button type="button">Edit</button>
-                        </td>
-                    </tr> -->
                 </tbody>
             </table>
         </section>
@@ -316,183 +254,124 @@
                     </tr>
                 </thead>
                 <tbody id="contributions-list">
-                    <tr>
-                        <td>KVG001</td>
-                        <td>Patrick Kisyula</td>
-                        <td>January 2026</td>
-                        <td>KSh 2,000</td>
-                        <td>KSh 2,000</td>
-                        <td>KSh 0</td>
-                        <td>10/01/2026</td>
-                        <td>QWE123ABC</td>
-                        <td>Paid</td>
-                    </tr>
-
-                    <tr>
-                        <td>KVG002</td>
-                        <td>Jane Wanjiku</td>
-                        <td>January 2026</td>
-                        <td>KSh 2,000</td>
-                        <td>KSh 1,200</td>
-                        <td>KSh 800</td>
-                        <td>08/01/2026</td>
-                        <td>ABC456XYZ</td>
-                        <td>Partially Paid</td>
-                    </tr>
-
-                    <tr>
-                        <td>KVG003</td>
-                        <td>David Kiptoo</td>
-                        <td>January 2026</td>
-                        <td>KSh 2,000</td>
-                        <td>KSh 0</td>
-                        <td>KSh 2,000</td>
-                        <td>—</td>
-                        <td>—</td>
-                        <td>Not Paid</td>
-                    </tr>
                 </tbody>
             </table>
              <div class="dashboard-cards">
                 <div class="dashboard-card">
                     <h3>Expected Contributions</h3>
-                    <p id="expected-contributions">KSh 22,000</p>
+                    <p id="expected-contributions">KSh 0</p>
                 </div>
 
                 <div class="dashboard-card">
                     <h3>Contributions Received</h3>
-                    <p id="received-contributions">KSh 5,200</p>
+                    <p id="received-contributions">KSh 0</p>
                 </div>
 
                 <div class="dashboard-card">
                     <h3>Outstanding Contributions</h3>
-                    <p id="outstanding-contributions">KSh 16,800</p>
+                    <p id="outstanding-contributions">KSh 0</p>
                 </div>
-                <div class="payment-form-section">
-                    <h3>Record Member Payment</h3>
+            </div>
 
-                    <form id="payment-form">
-                        <div class="form-group">
-                            <label for="payment-member">Member</label>
-                            <select id="payment-member" required>
-                                <option value="">Select Member</option>
-                            </select>
-                        </div>
+            <div class="payment-form-section">
+                <h3>Record Member Payment</h3>
 
-                        <div class="form-group">
-                            <label for="payment-amount">Amount Received (KSh)</label>
-                            <input type="number" id="payment-amount" min="1" required>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="payment-date">Payment Date</label>
-                            <input type="date" id="payment-date" required>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="payment-reference">Transaction Reference</label>
-                            <input type="text" id="payment-reference" required>
-                        </div>
-
-                        <div class="form-group">
-                            <label for="payment-method">Payment Method</label>
-                            <select id="payment-method" required>
-                                <option value="">Select Method</option>
-                                <option value="M-Pesa">M-Pesa</option>
-                                <option value="Cash">Cash</option>
-                                <option value="Bank Transfer">Bank Transfer</option>
-                            </select>
-                        </div>
-
-                        <button type="submit" class="cta-button">
-                            Record Payment
-                        </button>
-
-                        <p id="payment-message"></p>
-                    </form>
-
-                    <div class="payment-verification-section" id="payment-verification-section">
-                        <h3>Payment Verification</h3>
-
-                        <table class="contribution-table">
-                            <thead>
-                                <tr>
-                                    <th>Member Number</th>
-                                    <th>Amount</th>
-                                    <th>Payment Date</th>
-                                    <th>Reference</th>
-                                    <th>Method</th>
-                                    <th>Status</th>
-                                    <th>Action</th>
-                                </tr>
-                            </thead>
-
-                            <tbody id="pending-payments-list">
-                            </tbody>
-                        </table>
+                <form id="payment-form">
+                    <div class="form-group">
+                        <label for="payment-member">Member</label>
+                        <select id="payment-member" required>
+                            <option value="">Select Member</option>
+                        </select>
                     </div>
-                </div>
-                <div>
-                    <h3>M-Pesa Transaction History</h3>
+
+                    <div class="form-group">
+                        <label for="payment-amount">Amount Received (KSh)</label>
+                        <input type="number" id="payment-amount" min="1" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="payment-date">Payment Date</label>
+                        <input type="date" id="payment-date" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="payment-reference">Transaction Reference</label>
+                        <input type="text" id="payment-reference" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="payment-method">Payment Method</label>
+                        <select id="payment-method" required>
+                            <option value="">Select Method</option>
+                            <option value="M-Pesa">M-Pesa</option>
+                            <option value="Cash">Cash</option>
+                            <option value="Bank Transfer">Bank Transfer</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="cta-button">
+                        Record Payment
+                    </button>
+
+                    <p id="payment-message"></p>
+                </form>
+
+                <div class="payment-verification-section" id="payment-verification-section">
+                    <h3>Payment Verification</h3>
+
                     <table class="contribution-table">
                         <thead>
                             <tr>
-                                <th>Transaction Date</th>
-                                <th>Member Name</th>
-                                <th>Membership Number</th>
-                                <th>M-Pesa Reference</th>
+                                <th>Member Number</th>
                                 <th>Amount</th>
-                                <th>Verification Status</th>
+                                <th>Payment Date</th>
+                                <th>Reference</th>
+                                <th>Method</th>
+                                <th>Status</th>
+                                <th>Action</th>
                             </tr>
                         </thead>
-                        <tbody id="mpesa-transactions-list">
-                            <tr>
-                                <td>02/01/2026</td>
-                                <td>Jane Wanjiku</td>
-                                <td>KVG002</td>
-                                <td>ABC456XYZ</td>
-                                <td>KSh 500</td>
-                                <td>Verified</td>
-                            </tr>
 
-                            <tr>
-                                <td>05/01/2026</td>
-                                <td>Jane Wanjiku</td>
-                                <td>KVG002</td>
-                                <td>DEF789GHI</td>
-                                <td>KSh 400</td>
-                                <td>Verified</td>
-                            </tr>
-
-                            <tr>
-                                <td>08/01/2026</td>
-                                <td>Jane Wanjiku</td>
-                                <td>KVG002</td>
-                                <td>JKL123MNO</td>
-                                <td>KSh 300</td>
-                                <td>Verified</td>
-                            </tr>
+                        <tbody id="pending-payments-list">
                         </tbody>
                     </table>
-                    <div class="dashboard-cards">
-                        <div class="dashboard-card">
-                            <h3>Total Transactions</h3>
-                            <p id="total-transactions">0</p>
-                        </div>
+                </div>
+            </div>
 
-                        <div class="dashboard-card">
-                            <h3>Verified Payments</h3>
-                            <p id="verified-payments">KSh 0</p>
-                        </div>
+            <div>
+                <h3>M-Pesa Transaction History</h3>
+                <table class="contribution-table">
+                    <thead>
+                        <tr>
+                            <th>Transaction Date</th>
+                            <th>Member Name</th>
+                            <th>Membership Number</th>
+                            <th>M-Pesa Reference</th>
+                            <th>Amount</th>
+                            <th>Verification Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="mpesa-transactions-list">
+                    </tbody>
+                </table>
+                <div class="dashboard-cards">
+                    <div class="dashboard-card">
+                        <h3>Total Transactions</h3>
+                        <p id="total-transactions">0</p>
+                    </div>
 
-                        <div class="dashboard-card">
-                            <h3>Pending Verification</h3>
-                            <p id="pending-verification">KSh 0</p>
-                        </div>
+                    <div class="dashboard-card">
+                        <h3>Verified Payments</h3>
+                        <p id="verified-payments">KSh 0</p>
+                    </div>
+
+                    <div class="dashboard-card">
+                        <h3>Pending Verification</h3>
+                        <p id="pending-verification">KSh 0</p>
                     </div>
                 </div>
-                
             </div>
+
         </section>
         <section id="dispatch">
             <h3>Dispatch Management</h3>
@@ -539,120 +418,186 @@
                     <p id="total-advances-issued">KSh 0</p>
                 </div>
 
-                        <div class="dashboard-card">
-                            <h3>Total Advances Repaid</h3>
-                            <p id="total-advances-repaid">KSh 0</p>
-                        </div>
+                <div class="dashboard-card">
+                    <h3>Total Advances Repaid</h3>
+                    <p id="total-advances-repaid">KSh 0</p>
+                </div>
 
-                        <div class="dashboard-card">
-                            <h3>Outstanding Advances</h3>
-                            <p id="outstanding-advances">KSh 0</p>
-                        </div>
-                    </div>
-                    <div>
-                        <h3>Individual Advance Records</h3>
-                        <table class="contribution-table">
-                            <thead>
-                                <tr>
-                                    <th>Membership Number</th>
-                                    <th>Member Name</th>
-                                    <th>Original Advance</th>
-                                    <th>Amount Repaid</th>
-                                    <th>Outstanding Balance</th>
-                                    <th>Repayment Status</th>
-                                </tr>
-                            </thead>
-                           <tbody>
-                                <tr>
-                                    <td>KVG001</td>
-                                    <td>Patrick Kisyula</td>
-                                    <td>KSh 80,000</td>
-                                    <td>KSh 10,000</td>
-                                    <td>KSh 70,000</td>
-                                    <td>Repaying</td>
-                                </tr>
+                <div class="dashboard-card">
+                    <h3>Outstanding Advances</h3>
+                    <p id="outstanding-advances">KSh 0</p>
+                </div>
+            </div>
+            <div>
+                <h3>Individual Advance Records</h3>
+                <table class="contribution-table">
+                    <thead>
+                        <tr>
+                            <th>Membership Number</th>
+                            <th>Member Name</th>
+                            <th>Original Advance</th>
+                            <th>Amount Repaid</th>
+                            <th>Outstanding Balance</th>
+                            <th>Repayment Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="advances-list">
+                    </tbody>
+                </table>
+                <div class="section-sub">
+                    <h3>Advance Repayment History</h3>
+                    <table class="contribution-table">
+                        <thead>
+                            <tr>
+                                <th>Payment Date</th>
+                                <th>Membership Number</th>
+                                <th>M-Pesa Reference</th>
+                                <th>Amount Repaid</th>
+                                <th>Verification Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="advance-repayments-list">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
 
-                                <tr>
-                                    <td>KVG002</td>
-                                    <td>Jane Wanjiku</td>
-                                    <td>KSh 80,000</td>
-                                    <td>KSh 0</td>
-                                    <td>KSh 80,000</td>
-                                    <td>Not Started</td>
-                                </tr>
-                            </tbody>
-                        </table>
-                        <div>
-                            <h3>Advance Repayment History</h3>
-                            <table class="contribution-table">
-                                <thead>
-                                    <tr>
-                                        <th>Payment Date</th>
-                                        <th>Membership Number</th>
-                                        <th>Member Name</th>
-                                        <th>M-Pesa Reference</th>
-                                        <th>Amount Repaid</th>
-                                        <th>Verification Status</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr>
-                                        <td>10/01/2026</td>
-                                        <td>KVG001</td>
-                                        <td>Patrick Kisyula</td>
-                                        <td>XYZ123ABC</td>
-                                        <td>KSh 5,000</td>
-                                        <td>Verified</td>
-                                    </tr>
-
-                                    <tr>
-                                        <td>10/02/2026</td>
-                                        <td>KVG001</td>
-                                        <td>Patrick Kisyula</td>
-                                        <td>XYZ456DEF</td>
-                                        <td>KSh 5,000</td>
-                                        <td>Verified</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-           
         </section>
+
+        <section id="meeting-fines">
+            <h3>Meeting Fines</h3>
+
+            <form id="meeting-fine-form">
+                <div class="form-group">
+                    <label for="fine-member">Member</label>
+                    <select id="fine-member" required>
+                        <option value="">Select Member</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="fine-date">Fine Date</label>
+                    <input type="date" id="fine-date" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="fine-amount">Amount (KSh)</label>
+                    <input type="number" id="fine-amount" min="1" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="fine-reason">Reason</label>
+                    <input type="text" id="fine-reason" required>
+                </div>
+
+                <button type="submit" class="cta-button">Record Meeting Fine</button>
+                <p id="meeting-fine-message"></p>
+            </form>
+
+            <table class="contribution-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Membership Number</th>
+                        <th>Member Name</th>
+                        <th>Amount</th>
+                        <th>Reason</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody id="meeting-fines-list">
+                </tbody>
+            </table>
+        </section>
+
         <section id="financial-reports">
             <h3>Group Financial Reports</h3>
             <div class="dashboard-cards">
                 <div class="dashboard-card">
                     <h3>Total Contributions Collected</h3>
-                    <p>KSh 22,000</p>
+                    <p id="report-contributions-collected">KSh 0</p>
                 </div>
                 <div class="dashboard-card">
                     <h3>Total Dispatch Advances Issued</h3>
-                    <p>KSh 80,000</p>
+                    <p id="report-advances-issued">KSh 0</p>
                 </div>
                 <div class="dashboard-card">
                     <h3>Advance Repayments Received</h3>
-                    <p>KSh 10,000</p>
+                    <p id="report-advance-repayments">KSh 0</p>
                 </div>
                 <div class="dashboard-card">
                     <h3>Outstanding Advances</h3>
-                    <p>KSh 70,000</p>
+                    <p id="report-outstanding-advances">KSh 0</p>
                 </div>
                  <div class="dashboard-card">
                     <h3>Total Fines Collected</h3>
-                    <p>KSh 500</p>
+                    <p id="report-fines-collected">KSh 0</p>
                 </div>
                  <div class="dashboard-card">
                     <h3>Outstanding Fines</h3>
-                    <p>KSh 500</p>
+                    <p id="report-outstanding-fines">KSh 0</p>
                 </div>
                  <div class="dashboard-card">
                     <h3>Available Group Reserve</h3>
-                    <p>KSh 8,000</p>
+                    <p id="report-group-reserve">KSh 0</p>
                 </div>
             </div>
         </section>
-        
+
+        <section id="reconciliation">
+            <h3>Payment Reconciliation</h3>
+            <p>Every verified payment is itemized below. The totals must satisfy:
+            <strong>Total Verified = Contributions + Late Fines + Advance Repayments
+            + Meeting Fines + Member Credits + Unaccounted</strong>. "Unaccounted"
+            should always be KSh 0; a non-zero value means a payment was verified
+            before allocation tracking was added.</p>
+
+            <div class="dashboard-cards">
+                <div class="dashboard-card">
+                    <h3>Total Verified</h3>
+                    <p id="recon-total-verified">KSh 0</p>
+                </div>
+                <div class="dashboard-card">
+                    <h3>To Contributions</h3>
+                    <p id="recon-to-contributions">KSh 0</p>
+                </div>
+                <div class="dashboard-card">
+                    <h3>To Late Fines</h3>
+                    <p id="recon-to-late-fines">KSh 0</p>
+                </div>
+                <div class="dashboard-card">
+                    <h3>To Advance Repayments</h3>
+                    <p id="recon-to-advances">KSh 0</p>
+                </div>
+                <div class="dashboard-card">
+                    <h3>To Meeting Fines</h3>
+                    <p id="recon-to-meeting-fines">KSh 0</p>
+                </div>
+                <div class="dashboard-card">
+                    <h3>As Member Credit</h3>
+                    <p id="recon-to-credits">KSh 0</p>
+                </div>
+                <div class="dashboard-card">
+                    <h3>Unaccounted</h3>
+                    <p id="recon-unaccounted">KSh 0</p>
+                </div>
+            </div>
+
+            <table class="contribution-table">
+                <thead>
+                    <tr>
+                        <th>Date</th>
+                        <th>Member</th>
+                        <th>Reference</th>
+                        <th>Amount</th>
+                        <th>Applied To</th>
+                        <th>Unaccounted</th>
+                    </tr>
+                </thead>
+                <tbody id="reconciliation-list"></tbody>
+            </table>
+        </section>
+
         <section id="cycle-management">
             <h3>Cycle Management</h3>
 
@@ -734,7 +679,7 @@
 
         <section id="announcements">
             <h3>Group Announcements</h3>
-            <form action="" >
+            <form id="announcement-form">
                 <div class="form-group">
                     <label for="announcement-title">Announcement Title</label>
                     <input type="text" id="announcement-title" name="announcementTitle" required>
@@ -744,7 +689,13 @@
                    <textarea id="announcement-message" name="announcementMessage" required></textarea>
                 </div>
                 <button type="submit" class="cta-button"> Publish Announcement</button>
+                <p id="announcement-publish-message"></p>
             </form>
+
+            <div class="section-sub">
+                <h3>Published Announcements</h3>
+                <div id="announcements-list-leadership"></div>
+            </div>
         </section>
         <section id="responsibilities">
             <h3>Leadership Responsibilities</h3>
@@ -778,6 +729,6 @@
             </div>
         </section>
     </main>
-    
+
 </body>
 </html>
